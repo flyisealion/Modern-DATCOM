@@ -12,6 +12,23 @@ Windowsの64ビット（x64）版向けです。GitHubへの登録や、Python�
 
 次回も同じ場所の `ModernDATCOM.exe` から起動できます。保存場所を変えるときは、`_internal` を含むフォルダーごと移動してください。
 
+## 操作動画：微係数の計算手順（ミリアル版）
+
+下の動画の ▶ を押すと、サンプル機「セスナ172S」を選んでから、静安定微係数と動安定微係数の計算結果を読むまでの操作を、実際の画面で確認できます（2分46秒・フルHD）。
+
+https://github.com/user-attachments/assets/bcae4306-ce87-4a8c-9cd4-fd19c463058c
+
+| 再生位置 | 操作内容 |
+| --- | --- |
+| 0:00 | サンプル機を選び、飛行条件を確認する |
+| 0:28 | 計算を実行し、静安定微係数（CLA・CMA）を確認する |
+| 1:21 | 動安定微係数を求める設定（DAMP）を追加して、もう一度計算する |
+| 2:12 | 動安定微係数（CMQ）の値と、結果表の「状態」を読む |
+
+[動画をダウンロード（MP4・約9 MB）](https://github.com/flyisealion/Modern-DATCOM/releases/download/v0.2.0/ModernDATCOM-Tutorial-Millial-ja.mp4)
+
+ナレーション：ミリアル（Voiced by [CoeFont](https://CoeFont.cloud)）
+
 ## 開発者向け：Windowsでソースから起動する
 
 検証対象はWindows x64、CPython 3.11 x64、MSYS2 UCRT64版GNU Fortranです。以下はリポジトリの最上位で実行するPowerShellコマンドです。ビルドツールは [MSYS2](https://www.msys2.org/) のUCRT64シェルで `pacman -S --needed mingw-w64-ucrt-x86_64-gcc-fortran mingw-w64-ucrt-x86_64-binutils` で導入できます。
