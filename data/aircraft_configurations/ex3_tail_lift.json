@@ -1,0 +1,191 @@
+{
+  "schema": "raw-aircraft-input/1",
+  "raw": {
+    "reference": {
+      "sref": 2.25,
+      "cbarr": 0.822,
+      "xcg": 2.6,
+      "zcg": 0.0,
+      "xw": 1.7,
+      "zw": 0.0,
+      "aliw_deg": 0.0
+    },
+    "wing": {
+      "root_chord": 1.16,
+      "tip_chord": 0.346,
+      "semispan": 1.5,
+      "exposed_semispan": 1.29,
+      "sweep_deg": 45.0,
+      "sweep_chord_fraction": 0.25,
+      "twist_deg": 0.0,
+      "dihedral_deg": 0.0
+    },
+    "body": {
+      "x": [
+        0.0,
+        0.175,
+        0.322,
+        0.53,
+        0.85,
+        1.46,
+        2.5,
+        3.43,
+        3.97,
+        4.57
+      ],
+      "r": [
+        0.0,
+        0.0417,
+        0.0833,
+        0.125,
+        0.1665,
+        0.208,
+        0.208,
+        0.208,
+        0.178,
+        0.138
+      ],
+      "s": [
+        0.0,
+        0.00547,
+        0.022,
+        0.0491,
+        0.0872,
+        0.136,
+        0.136,
+        0.136,
+        0.0993,
+        0.0598
+      ],
+      "p": [
+        0.0,
+        0.262,
+        0.523,
+        0.785,
+        1.04,
+        1.305,
+        1.305,
+        1.305,
+        1.12,
+        0.866
+      ],
+      "ellip": 1.0,
+      "method": 1
+    },
+    "section": {
+      "cla_per_degree": 0.131,
+      "clmax": 0.82,
+      "deltay": 1.3,
+      "tovc": 0.06,
+      "xovc": 0.4,
+      "swafp_deg": 0.0,
+      "cli": 0.0,
+      "alphai_deg": 0.0,
+      "cmo": 0.0,
+      "leri": 0.0025,
+      "arcl": null,
+      "xac": null,
+      "camber": false,
+      "source": "Explicit deck WGSCHR / WGPLNF; retained raw cards"
+    },
+    "length_unit": "ft",
+    "mach": 0.6,
+    "unit_reynolds": 4260000.0,
+    "reynolds_unit": "1/ft",
+    "alpha_deg": [
+      -2.0,
+      0.0,
+      2.0,
+      4.0,
+      8.0,
+      12.0,
+      16.0,
+      20.0,
+      24.0
+    ],
+    "provenance": [
+      "deck=EX3.INP; sha256=08dd5837f3c7407d16e649539b89931441304b279fad2341b90b09074a4efc2d",
+      "CASEID=CONFIGURATION BUILDUP, EXAMPLE PROBLEM 3, CASE 1; Mach index=1",
+      "units=explicit caller policy ft",
+      "BODY METHOD default1; ELLIP omitted/zero resolves1 (INPUTB F14749-14751); raw card spelling retained",
+      "CAMBER omitted follows existing symmetric-section input policy; no missing section slope/CMO fallback",
+      "ROUGFC explicit or documented DATCOM-default opt-in; ft-deck inch / metric-deck cm (CONV F5659/F5681)",
+      "[{\"line\": 2, \"literal\": \" $FLTCON  NMACH=2.0, MACH(1)=0.6,0.8, \\n  NALPHA=9.0, ALSCHD(1)=-2.0,0.0,2.0,4.0,8.0,12.0,16.0,20.0,24.0,\\n  RNNUB(1)=2.28E6,3.04E6$\", \"name\": \"FLTCON\"}, {\"line\": 5, \"literal\": \" $FLTCON NMACH=3.0, MACH(1)=0.6,0.8,1.5,\\n  RNNUB(1)=4.26E6, 6.4E6,9.96E6$\", \"name\": \"FLTCON\"}, {\"line\": 7, \"literal\": \" $OPTINS SREF=2.25, CBARR=0.822, BLREF=3.00$\", \"name\": \"OPTINS\"}, {\"line\": 8, \"literal\": \" $SYNTHS XCG=2.60, ZCG=0.0, XW=1.70, ZW=0.0, ALIW=0.0, XH=3.93,\\n   ZH=0.0, ALIH=0.0, XV=3.34, VERTUP=.TRUE.$\", \"name\": \"SYNTHS\"}, {\"line\": 10, \"literal\": \" $BODY NX=10.0, BNOSE=2.0, BTAIL=1.0, BLN=1.46, BLA=1.97,\\n   X(1)=0.0, .175,.322,.530,.850,1.46,2.5,3.43,3.97,4.57,\\n   S(1)=0.0,.00547,.022,.0491,.0872,.136,.136,.136,.0993,.0598,\\n   P(1)=0.0,.262,.523,.785,1.04,1.305,1.305,1.305,1.12,.866,\\n   R(1)=0.0,.0417,.0833,.125,.1665,.208,.208,.208,.178,.138$\", \"name\": \"BODY\"}, {\"line\": 15, \"literal\": \" $WGPLNF CHRDTP=0.346, SSPNE=1.29, SSPN=1.5, CHRDR=1.16,\\n   SAVSI=45.0, CHSTAT=0.25, SWAFP=0.0, TWISTA=0.0, SSPNDD=0.0,\\n   DHDADI=0.0, DHDADO=0.0, TYPE=1.0$\", \"name\": \"WGPLNF\"}, {\"line\": 18, \"literal\": \" $WGSCHR TOVC=.06, DELTAY=1.3, XOVC=0.4, CLI=0.0, ALPHAI=0.0,\\n   CLALPA(1)=0.131, CLMAX(1)=.82, CMO=0.0, LERI=.0025, CLAMO=.105$\", \"name\": \"WGSCHR\"}, {\"line\": 23, \"literal\": \" $WGSCHR CLMAXL=0.78$\", \"name\": \"WGSCHR\"}, {\"line\": 24, \"literal\": \" $HTPLNF CHRDTP=0.253, SSPNE=0.52, SSPN=0.67, CHRDR=0.42,\\n   SAVSI=45.0, CHSTAT=0.25, SWAFP=0.0, TWISTA=0.0, SSPNDD=0.0,\\n   DHDADI=0.0, DHDADO=0.0, TYPE=1.0$\", \"name\": \"HTPLNF\"}, {\"line\": 27, \"literal\": \" $HTSCHR TOVC=0.06, DELTAY=1.3, XOVC=0.4, CLI=0.0, ALPHAI=0.0,\\n  CLALPA(1)=.131, CLMAX(1)=0.82, CMO=0.0, LERI=.0025, CLAMO=.105$\", \"name\": \"HTSCHR\"}]",
+      "[\"BUILD\", \"VTPLNF\", \"VTSCHR\"]"
+    ],
+    "datum": "shared longitudinal station; positive aft; vertical positive up",
+    "override_state": [],
+    "roughness_mode": "datcom_default",
+    "roughness": null,
+    "roughness_unit": "inch",
+    "horizontal_tail": {
+      "planform": {
+        "root_chord": 0.42,
+        "tip_chord": 0.253,
+        "semispan": 0.67,
+        "exposed_semispan": 0.52,
+        "sweep_deg": 45.0,
+        "sweep_chord_fraction": 0.25,
+        "twist_deg": 0.0,
+        "dihedral_deg": 0.0
+      },
+      "xh": 3.93,
+      "zh": 0.0,
+      "alih_deg": 0.0
+    },
+    "case_initialization": {
+      "all_mach": [
+        0.6,
+        0.8,
+        1.5
+      ],
+      "clalpa_first": 0.131,
+      "clamo": 0.105,
+      "clmax_first": 0.82,
+      "clmaxl": 0.78,
+      "stmach": 0.6,
+      "tsmach": 1.4,
+      "requested_dwash": null
+    },
+    "horizontal_tail_section": {
+      "mach": [
+        0.6,
+        0.8,
+        1.5
+      ],
+      "clalpa": [
+        0.131,
+        null,
+        null
+      ],
+      "clmax": [
+        0.82,
+        null,
+        null
+      ],
+      "clamo": 0.105,
+      "clmaxl": null,
+      "swafp_deg": 0.0,
+      "cli": 0.0,
+      "alphai_deg": 0.0,
+      "tovc": 0.06,
+      "deltay": 1.3,
+      "xovc": 0.4,
+      "cmo": 0.0,
+      "leri": 0.0025,
+      "camber": false,
+      "arcl": null,
+      "provenance": [
+        "deck=EX3.INP; sha256=08dd5837f3c7407d16e649539b89931441304b279fad2341b90b09074a4efc2d",
+        "CASEID=CONFIGURATION BUILDUP, EXAMPLE PROBLEM 3, CASE 1; Mach index=1",
+        "units=explicit caller policy ft",
+        "BODY METHOD default1; ELLIP omitted/zero resolves1 (INPUTB F14749-14751); raw card spelling retained",
+        "CAMBER omitted follows existing symmetric-section input policy; no missing section slope/CMO fallback",
+        "ROUGFC explicit or documented DATCOM-default opt-in; ft-deck inch / metric-deck cm (CONV F5659/F5681)",
+        "[{\"line\": 2, \"literal\": \" $FLTCON  NMACH=2.0, MACH(1)=0.6,0.8, \\n  NALPHA=9.0, ALSCHD(1)=-2.0,0.0,2.0,4.0,8.0,12.0,16.0,20.0,24.0,\\n  RNNUB(1)=2.28E6,3.04E6$\", \"name\": \"FLTCON\"}, {\"line\": 5, \"literal\": \" $FLTCON NMACH=3.0, MACH(1)=0.6,0.8,1.5,\\n  RNNUB(1)=4.26E6, 6.4E6,9.96E6$\", \"name\": \"FLTCON\"}, {\"line\": 7, \"literal\": \" $OPTINS SREF=2.25, CBARR=0.822, BLREF=3.00$\", \"name\": \"OPTINS\"}, {\"line\": 8, \"literal\": \" $SYNTHS XCG=2.60, ZCG=0.0, XW=1.70, ZW=0.0, ALIW=0.0, XH=3.93,\\n   ZH=0.0, ALIH=0.0, XV=3.34, VERTUP=.TRUE.$\", \"name\": \"SYNTHS\"}, {\"line\": 10, \"literal\": \" $BODY NX=10.0, BNOSE=2.0, BTAIL=1.0, BLN=1.46, BLA=1.97,\\n   X(1)=0.0, .175,.322,.530,.850,1.46,2.5,3.43,3.97,4.57,\\n   S(1)=0.0,.00547,.022,.0491,.0872,.136,.136,.136,.0993,.0598,\\n   P(1)=0.0,.262,.523,.785,1.04,1.305,1.305,1.305,1.12,.866,\\n   R(1)=0.0,.0417,.0833,.125,.1665,.208,.208,.208,.178,.138$\", \"name\": \"BODY\"}, {\"line\": 15, \"literal\": \" $WGPLNF CHRDTP=0.346, SSPNE=1.29, SSPN=1.5, CHRDR=1.16,\\n   SAVSI=45.0, CHSTAT=0.25, SWAFP=0.0, TWISTA=0.0, SSPNDD=0.0,\\n   DHDADI=0.0, DHDADO=0.0, TYPE=1.0$\", \"name\": \"WGPLNF\"}, {\"line\": 18, \"literal\": \" $WGSCHR TOVC=.06, DELTAY=1.3, XOVC=0.4, CLI=0.0, ALPHAI=0.0,\\n   CLALPA(1)=0.131, CLMAX(1)=.82, CMO=0.0, LERI=.0025, CLAMO=.105$\", \"name\": \"WGSCHR\"}, {\"line\": 23, \"literal\": \" $WGSCHR CLMAXL=0.78$\", \"name\": \"WGSCHR\"}, {\"line\": 24, \"literal\": \" $HTPLNF CHRDTP=0.253, SSPNE=0.52, SSPN=0.67, CHRDR=0.42,\\n   SAVSI=45.0, CHSTAT=0.25, SWAFP=0.0, TWISTA=0.0, SSPNDD=0.0,\\n   DHDADI=0.0, DHDADO=0.0, TYPE=1.0$\", \"name\": \"HTPLNF\"}, {\"line\": 27, \"literal\": \" $HTSCHR TOVC=0.06, DELTAY=1.3, XOVC=0.4, CLI=0.0, ALPHAI=0.0,\\n  CLALPA(1)=.131, CLMAX(1)=0.82, CMO=0.0, LERI=.0025, CLAMO=.105$\", \"name\": \"HTSCHR\"}]",
+        "[\"BUILD\", \"VTPLNF\", \"VTSCHR\"]",
+        "Explicit HTSCHR and HTPLNF; no Wing section borrowing; CHECK tail ARCL F3829-3831"
+      ]
+    }
+  }
+}

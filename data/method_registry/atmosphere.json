@@ -1,0 +1,261 @@
+{
+  "method_id": "datcom.atmosphere",
+  "aerodynamic_quantity": "Standard atmosphere and flight-condition resolution",
+  "source_document": "Digital DATCOM Volume II / US Standard Atmosphere 1962",
+  "source_section": "4.10",
+  "page": "105-106 (PDF112-113)",
+  "equation": "ATMOS layer hydrostatics; RNNUB p106",
+  "figure_table": "ATMOS DATA",
+  "fortran_routine": [
+    "ATMOS",
+    "CHECK",
+    "Datcom",
+    "HEADR"
+  ],
+  "required_inputs": [
+    "geometric altitude",
+    "Mach or true airspeed"
+  ],
+  "output_quantities": [
+    "temperature",
+    "pressure",
+    "density",
+    "flight Mach",
+    "true airspeed",
+    "unit Reynolds"
+  ],
+  "output_units": "ft, s, Rankine, lbf/ft^2, slug/ft^3, 1/ft",
+  "applicability_range": "0..30000m standard atmosphere; single condition",
+  "interpolation_method": "Source layerwise lapse; hydrostatic pressure formula; first upper HG>=H",
+  "verification_cases": [
+    "altitude-bearing distributed headers selected by input/output state"
+  ],
+  "implementation_status": "implemented_bounded",
+  "definition": {
+    "method_id": "datcom.atmosphere",
+    "revision": 1,
+    "sources": {
+      "atmos": {
+        "path": "references/digital_datcom/datcom.f",
+        "source_sha256": "03eb47b94bdcb3aa0865b34fd496c67d4b65bec4ee6e4635ae3cb2c3de8d1a88",
+        "evidence_status": "source_and_volume_ii_reviewed",
+        "document": "Original Digital DATCOM / ATMOS",
+        "fortran_routine": "ATMOS",
+        "source_line": 621
+      },
+      "main": {
+        "path": "references/digital_datcom/datcom.f",
+        "source_sha256": "03eb47b94bdcb3aa0865b34fd496c67d4b65bec4ee6e4635ae3cb2c3de8d1a88",
+        "evidence_status": "source_and_volume_ii_reviewed",
+        "document": "Original Digital DATCOM main program",
+        "fortran_routine": "Datcom",
+        "source_line": 6997
+      },
+      "v2": {
+        "document": "Digital DATCOM Volume II",
+        "section": "4.10 Standard Atmosphere Model",
+        "page": "105-106",
+        "pdf_page": 112,
+        "path": "references/primary/AFFDL-TR-79-3032_Vol2_Implementation_ADA086558.pdf.pdf",
+        "evidence_status": "visually_reviewed"
+      }
+    },
+    "call_chain": [
+      "CHECK",
+      "ATMOS",
+      "Datcom flight loop",
+      "HEADR"
+    ],
+    "inputs": [
+      {
+        "name": "altitude",
+        "fortran_variable": "A3 / ALT",
+        "meaning": "Geometric altitude above sea-level datum",
+        "units": "ft",
+        "producer": "ATMOS",
+        "source_ids": [
+          "atmos"
+        ]
+      },
+      {
+        "name": "speed",
+        "fortran_variable": "MACH or VINF",
+        "meaning": "Exactly one explicit speed input",
+        "units": "dimensionless or ft/s",
+        "producer": "Datcom",
+        "source_ids": [
+          "main"
+        ]
+      }
+    ],
+    "intermediates": [
+      {
+        "name": "geopotential_height",
+        "fortran_variable": "H",
+        "meaning": "R0*Z/(R0+Z)",
+        "units": "ft",
+        "producer": "ATMOS",
+        "source_ids": [
+          "atmos"
+        ]
+      },
+      {
+        "name": "temperature",
+        "fortran_variable": "A8 / TINF",
+        "meaning": "Static temperature",
+        "units": "Rankine",
+        "producer": "ATMOS",
+        "source_ids": [
+          "atmos"
+        ]
+      },
+      {
+        "name": "pressure",
+        "fortran_variable": "A4 / PINF",
+        "meaning": "Static pressure",
+        "units": "lbf/ft^2",
+        "producer": "ATMOS",
+        "source_ids": [
+          "atmos"
+        ]
+      },
+      {
+        "name": "density",
+        "fortran_variable": "A(6)",
+        "meaning": "Local atmospheric density, not returned argument",
+        "units": "slug/ft^3",
+        "producer": "ATMOS",
+        "source_ids": [
+          "atmos"
+        ]
+      },
+      {
+        "name": "flight_sound_speed",
+        "fortran_variable": "49.01685*SQRT(TINF)",
+        "meaning": "Flight loop sound speed (distinct from A(1))",
+        "units": "ft/s",
+        "producer": "Datcom",
+        "source_ids": [
+          "main"
+        ]
+      },
+      {
+        "name": "unit_reynolds",
+        "fortran_variable": "RNNUB",
+        "meaning": "Reynolds per unit length",
+        "units": "1/ft",
+        "producer": "Datcom",
+        "source_ids": [
+          "main"
+        ]
+      }
+    ],
+    "equations": [
+      {
+        "equation_id": "atmos-layer",
+        "expression": "H=R0*Z/(R0+Z); ELH=(TM[j+1]-TM[j])/(HG[j+1]-HG[j]); TMS=TM[j]+ELH*(H-HG[j])",
+        "source_ids": [
+          "atmos"
+        ]
+      },
+      {
+        "equation_id": "atmos-pressure",
+        "expression": "P=PM[j]*(TM[j]/TMS)**(GMRS/ELH) if ELH!=0 else PM[j]*exp(GMRS*(HG[j]-H)/TMS)",
+        "source_ids": [
+          "atmos"
+        ]
+      },
+      {
+        "equation_id": "flight",
+        "expression": "V=M*49.01685*sqrt(TINF); RNNUB=1.2527E6*P*M*(T+198.6)/(T**2)",
+        "source_ids": [
+          "main",
+          "v2"
+        ]
+      }
+    ],
+    "lookups": [
+      {
+        "lookup_id": "atmos-1962",
+        "representation": "Original DATA arrays",
+        "interpolation": "Source layerwise lapse; hydrostatic pressure formula; first upper HG>=H",
+        "data_path": "data/datcom_tables/atmosphere-1962.json",
+        "source_ids": [
+          "atmos"
+        ]
+      }
+    ],
+    "applicability_rules": [
+      {
+        "rule_id": "altitude",
+        "condition": "0 <= geometric altitude <= 30000 m",
+        "basis": [
+          "CONSERVATIVE_IMPLEMENTATION"
+        ],
+        "source_ids": [
+          "atmos",
+          "v2"
+        ],
+        "explanation": "0 <= geometric altitude <= 30000 m",
+        "enforced": true
+      },
+      {
+        "rule_id": "standard",
+        "condition": "1962 standard atmosphere; no measured weather substitution",
+        "basis": [
+          "VOLUME_II_EXPLICIT"
+        ],
+        "source_ids": [
+          "atmos",
+          "v2"
+        ],
+        "explanation": "1962 standard atmosphere; no measured weather substitution",
+        "enforced": true
+      },
+      {
+        "rule_id": "speed",
+        "condition": "Finite nonnegative Mach or TAS, exactly one; aerodynamic Mach limits remain independent",
+        "basis": [
+          "CONSERVATIVE_IMPLEMENTATION"
+        ],
+        "source_ids": [
+          "atmos",
+          "v2"
+        ],
+        "explanation": "Finite nonnegative Mach or TAS, exactly one; aerodynamic Mach limits remain independent",
+        "enforced": true
+      }
+    ],
+    "native_unit": "ft, s, Rankine, lbf/ft^2, slug/ft^3, 1/ft",
+    "gui_display_units": [
+      "m",
+      "K",
+      "degC",
+      "Pa",
+      "kg/m^3",
+      "m/s",
+      "km/h",
+      "1/m",
+      "1/ft"
+    ],
+    "unknowns": [
+      "Unprinted distributed internal values",
+      "Weather/site/low-Re physical accuracy",
+      "Historical source accuracy claim not independently verified"
+    ],
+    "validation_policy": {
+      "primary": "Distributed Windows/Linux output",
+      "secondary": "Authenticated reference executable",
+      "tertiary": "Current gfortran diagnostic",
+      "internal_truth": "NOT_OBSERVABLE",
+      "printed_native_separate": true,
+      "method_sample_evidence": {
+        "report": "data/validation/atmosphere/report.json",
+        "fields": 102,
+        "printed_matches": 102,
+        "internal_accuracy": "NOT_OBSERVABLE_FROM_DISTRIBUTED_OUTPUT",
+        "scope": "Method regression only, not a validation of arbitrary user weather"
+      }
+    }
+  }
+}

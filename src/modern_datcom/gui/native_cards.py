@@ -1,0 +1,178 @@
+"""Source-backed advanced input for every native namelist; no aero defaults."""
+import re
+from PySide6.QtCore import Qt, QSignalBlocker
+from PySide6.QtGui import QTextCursor
+from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLabel,QComboBox,QLineEdit,
+    QPushButton,QTableWidget,QTableWidgetItem,QHeaderView,QPlainTextEdit,QTabWidget,QSpinBox,
+    QDialogButtonBox,QListWidget)
+from ..native_cards import SCHEMA,TITLES,CONTROLS,group_spec,field_meaning,namelist_card,control_card,insert_card
+from ..native_preview import CASE_END
+from .native_input_colors import color_item,input_kind
+
+
+class NativeCardsDialog(QDialog):
+    def __init__(self,inspector):
+        super().__init__(inspector);self.inspector=inspector;self.pending=None;self.original_values={}
+        self.setWindowTitle('Original DATCOM — 全入力項目・制御カード');self.resize(1100,780)
+        layout=QVBoxLayout(self)
+        note=QLabel('原版の23 NAMELIST・436項目を追加・上書きできます。空欄は未指定（0ではありません）。\n'
+            '入力可能と計算の適用可能範囲は別です。特殊形状・操舵面等は現在の3D表示に反映されない場合があります。\n'
+            '数値はデッキ指定単位、角度は原版のdegree入力です。DERIVは出力微係数の単位のみ変更します。')
+        note.setWordWrap(True);layout.addWidget(note)
+        self.tabs=QTabWidget();layout.addWidget(self.tabs,1)
+        from PySide6.QtWidgets import QWidget
+        fields=QWidget();fl=QVBoxLayout(fields);bar=QHBoxLayout();fl.addLayout(bar)
+        self.group=QComboBox()
+        for name in TITLES:self.group.addItem(name+' — '+TITLES[name],name)
+        bar.addWidget(self.group,1);bar.addWidget(QLabel('EXPR対象Mach番号'))
+        self.expr=QSpinBox();self.expr.setRange(1,20);bar.addWidget(self.expr)
+        self.search=QLineEdit();self.search.setPlaceholderText('項目名・説明で絞り込み');fl.addWidget(self.search)
+        self.source=QLabel();fl.addWidget(self.source)
+        self.table=QTableWidget(0,4);self.table.setHorizontalHeaderLabels(['変数','型 / 最大要素数','入力値（空欄は保持）','意味 / 原典'])
+        self.table.horizontalHeader().setSectionResizeMode(3,QHeaderView.ResizeMode.Stretch)
+        self.table.setColumnWidth(0,110);self.table.setColumnWidth(1,120);self.table.setColumnWidth(2,260)
+        fl.addWidget(self.table,1)
+        self.array_button=QPushButton('選択した配列を一覧表で編集 / 貼り付け')
+        self.array_button.clicked.connect(self.array_edit);fl.addWidget(self.array_button)
+        self.tabs.addTab(fields,'NAMELIST全項目')
+        controls=QWidget();cl=QVBoxLayout(controls)
+        self.control=QComboBox()
+        for name,meaning in CONTROLS.items():self.control.addItem(name+' — '+meaning,name)
+        cl.addWidget(self.control);self.argument=QLineEdit();self.argument.setPlaceholderText('CASEID / DUMP / NACA の引数');cl.addWidget(self.argument)
+        self.control_help=QLabel();self.control_help.setWordWrap(True);cl.addWidget(self.control_help)
+        cl.addWidget(QLabel('このケースに明示された制御カード（NEXT CASEは境界のため削除対象外）'))
+        self.existing=QListWidget();cl.addWidget(self.existing,1)
+        remove=QPushButton('選択した制御カードを削除するプレビュー');remove.clicked.connect(self.remove_control);cl.addWidget(remove)
+        new=QPushButton('末尾に新規ケースを追加');new.clicked.connect(self.new_case);cl.addWidget(new)
+        self.tabs.addTab(controls,'出力要求・制御カード')
+        self.preview_button=QPushButton('入力の変更内容をプレビュー');self.preview_button.clicked.connect(self.preview);layout.addWidget(self.preview_button)
+        self.preview_text=QPlainTextEdit();self.preview_text.setReadOnly(True);self.preview_text.setMaximumHeight(160);layout.addWidget(self.preview_text)
+        self.message=QLabel();self.message.setWordWrap(True);layout.addWidget(self.message)
+        self.apply_button=QPushButton('選択ケースへ反映');self.apply_button.clicked.connect(self.apply);layout.addWidget(self.apply_button)
+        close=QPushButton('閉じる');close.clicked.connect(self.close);layout.addWidget(close)
+        self.group.currentIndexChanged.connect(self.reload);self.expr.valueChanged.connect(self.reload)
+        self.table.itemChanged.connect(self.invalidate);self.search.textChanged.connect(self.filter)
+        self.control.currentIndexChanged.connect(self.control_changed);self.argument.textChanged.connect(self.invalidate)
+        self.tabs.currentChanged.connect(self.invalidate)
+        inspector.editor.textChanged.connect(self.reload);inspector.picker.currentIndexChanged.connect(self.reload)
+        self.control_changed();self.reload()
+
+    def group_name(self):
+        g=self.group.currentData();return f'EXPR{self.expr.value():02d}' if g=='EXPR' else g
+
+    def invalidate(self,*_):
+        self.pending=None;self.preview_text.clear();self.apply_button.setEnabled(False)
+        self.message.setText('変更した項目だけを原版カードにします。要素数のNX / NALPHA / NDELTA / NPTS等は別途明示してください。')
+
+    def reload(self,*_):
+        self.invalidate();name=self.group_name();spec=group_spec(name)
+        self.expr.setEnabled(self.group.currentData()=='EXPR')
+        index=self.inspector.picker.currentIndex()
+        self.case=self.inspector.cases[index] if 0<=index<len(self.inspector.cases) else None
+        self.source.setText(f"入力単位: {self.case.unit if self.case else 'ft（原版既定）'} / 角度: degree　"
+                            f"{spec['routine']} — datcom.f:{spec['source_line']} / 最大有効8桁")
+        self.original_values={}
+        with QSignalBlocker(self.table):
+            self.table.setRowCount(len(spec['fields']))
+            for row,f in enumerate(spec['fields']):
+                current=''
+                if self.case:
+                    matches=[v for v in self.case.fields if v.group==name and v.name.split('(')[0]==f['name']]
+                    if matches:
+                        numbers=self.case.vector(name,f['name']) if f['type']=='real' else []
+                        current=', '.join(str(v) for v in numbers) if numbers and None not in numbers else matches[-1].value
+                self.original_values[f['name']]=current
+                meaning=field_meaning(name,f['name'])[1]
+                for col,val in enumerate((f['name'],f"{f['type']} / {f['count']}",current,meaning)):
+                    item=QTableWidgetItem(val)
+                    if col!=2:item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                    else:color_item(item,input_kind(name,f['name']))
+                    self.table.setItem(row,col,item)
+        self.filter();self.refresh_controls()
+
+    def filter(self,*_):
+        query=self.search.text().casefold().strip()
+        for row in range(self.table.rowCount()):
+            self.table.setRowHidden(row,bool(query) and not any(query in self.table.item(row,c).text().casefold() for c in (0,3)))
+
+    def control_changed(self,*_):
+        kind=self.control.currentData();self.invalidate()
+        self.argument.setEnabled(kind in ('CASEID','DUMP','NACA'))
+        extra='\n利用可能配列: '+', '.join(SCHEMA['dump_identifiers']) if kind=='DUMP' else ''
+        self.control_help.setText(CONTROLS[kind]+extra)
+
+    def refresh_controls(self):
+        self.existing.clear();self.control_ranges=[]
+        text=self.inspector.editor.toPlainText();idx=self.inspector.picker.currentIndex()
+        if not self.case:return
+        start=([0]+[m.end() for m in CASE_END.finditer(text)])[idx]
+        for m in re.finditer(r'(?m)^\S[^\r\n]*(?:\r?\n|$)',text[start:self.case.insert_at]):
+            line=m[0].strip()
+            if any(line==k or line.startswith(k+' ') for k in CONTROLS) or line.startswith('NACA'):
+                self.existing.addItem(line);self.control_ranges.append((start+m.start(),start+m.end()))
+
+    def prepare(self,new_text,description):
+        self.pending=(self.inspector.editor.toPlainText(),new_text)
+        self.preview_text.setPlainText(description);self.apply_button.setEnabled(True)
+        self.message.setText('表示内容を確認して反映してください。空力結果は失効します。SAVE継承先にも影響します。Ctrl+Zで取り消せます。')
+
+    def preview(self):
+        self.invalidate()
+        try:
+            if self.tabs.currentIndex()==0:
+                values={self.table.item(r,0).text():self.table.item(r,2).text() for r in range(self.table.rowCount())
+                    if self.table.item(r,2).text()!=self.original_values[self.table.item(r,0).text()]}
+                card=namelist_card(self.group_name(),values)
+            else:card=control_card(self.control.currentData(),self.argument.text() if self.argument.isEnabled() else '')
+            text=self.inspector.editor.toPlainText();self.prepare(insert_card(text,self.inspector.picker.currentIndex(),card),card)
+        except ValueError as exc:self.message.setText('反映不可: '+str(exc))
+
+    def remove_control(self):
+        row=self.existing.currentRow()
+        if row<0:return
+        text=self.inspector.editor.toPlainText();start,end=self.control_ranges[row]
+        self.prepare(text[:start]+text[end:],'削除: '+text[start:end])
+
+    def new_case(self):
+        text=self.inspector.editor.toPlainText()
+        suffix='' if re.search(r'NEXT CASE\s*$',text) else '\nNEXT CASE\n'
+        suffix+='\nCASEID NEW CASE\nNEXT CASE\n'
+        self.prepare(text+suffix,'末尾へ追加:\n'+suffix)
+
+    def apply(self):
+        if not self.pending:return
+        before,after=self.pending;editor=self.inspector.editor
+        if editor.toPlainText()!=before:self.reload();return
+        cursor=editor.textCursor();cursor.beginEditBlock();cursor.select(QTextCursor.SelectionType.Document)
+        cursor.insertText(after);cursor.endEditBlock()
+        self.message.setText('反映しました。空力計算は再実行してください。')
+
+    def array_edit(self):
+        row=self.table.currentRow()
+        if row<0:return
+        f=group_spec(self.group_name())['fields'][row]
+        if f['count']==1:
+            self.table.editItem(self.table.item(row,2));return
+        dialog=QDialog(self);dialog.setWindowTitle(f"{self.group_name()}.{f['name']} — 最大{f['count']}点")
+        dialog.resize(430,540);layout=QVBoxLayout(dialog)
+        layout.addWidget(QLabel('1行1要素。末尾の空欄は未指定。途中の空欄は不可。'))
+        table=QTableWidget(f['count'],1);table.setHorizontalHeaderLabels(['値（デッキ指定単位）']);layout.addWidget(table,1)
+        values=re.split(r'[,\s]+',self.table.item(row,2).text().strip())
+        for i in range(f['count']):
+            item=QTableWidgetItem(values[i] if i<len(values) else '');color_item(item,input_kind(self.group_name(),f['name']));table.setItem(i,0,item)
+        status=QLabel();layout.addWidget(status)
+        paste=QPushButton('クリップボードから貼り付け（1列）');layout.addWidget(paste)
+        def clipboard():
+            from PySide6.QtWidgets import QApplication
+            vs=re.split(r'[,、\s]+',QApplication.clipboard().text().strip())
+            if len(vs)>f['count']:status.setText('最大要素数を超えています。');return
+            for i in range(f['count']):table.item(i,0).setText(vs[i] if i<len(vs) else '')
+        paste.clicked.connect(clipboard)
+        buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Ok|QDialogButtonBox.StandardButton.Cancel);layout.addWidget(buttons)
+        buttons.rejected.connect(dialog.reject)
+        def accept():
+            vs=[table.item(i,0).text().strip() for i in range(f['count'])]
+            while vs and not vs[-1]:vs.pop()
+            if '' in vs:status.setText('途中に空欄があります。未指定値を0に置き換えることはしません。');return
+            self.table.item(row,2).setText(', '.join(vs));dialog.accept()
+        buttons.accepted.connect(accept);dialog.exec();dialog.deleteLater()

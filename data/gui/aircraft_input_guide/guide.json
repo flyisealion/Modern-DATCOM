@@ -1,0 +1,781 @@
+{
+  "schema": "aircraft-input-guide/2",
+  "title": "DATCOM原典に沿った機体寸法ガイド",
+  "source_url": "https://www.pdas.com/datcom.html",
+  "attribution": "Digital DATCOM Volume I — Users Manual, AFFDL-TR-79-3032 / ADA086557. 原典ページ画像はそのまま表示。入力ガイドは原典の測定起点・記号に沿って再作図し、日本語と入力番号を追加。",
+  "original_document": {
+    "path": "references/primary/AFFDL-TR-79-3032_Vol1_Users_Manual_ADA086557.pdf",
+    "sha256": "29f49b48729d3407a13a5b2eb6217a73415dd0925a9b5ddf6c1f52e860468293",
+    "title": "USAF Stability and Control Digital DATCOM Volume I - Users Manual",
+    "report": "AFFDL-TR-79-3032 / ADA086557"
+  },
+  "original_pages": [
+    {
+      "id": "synths",
+      "figure": "Figure 5",
+      "physical_page": 41,
+      "printed_page": "33",
+      "title": "SYNTHS — 機体配置・共通座標",
+      "image": "original_fig5.png",
+      "sha256": "c23aa22924b2cd0b86f80872d9600ebbdd3a9f3bdf6c40060e19dc8afd76da51"
+    },
+    {
+      "id": "body",
+      "figure": "Figure 6 (continued)",
+      "physical_page": 43,
+      "printed_page": "35 (36 blank)",
+      "title": "BODY — stationと断面定義",
+      "image": "original_fig6.png",
+      "sha256": "ad5394017a532f322e04b223d9c5c07eb64cb647e3c2ea6d53d85a0d17d64e53"
+    },
+    {
+      "id": "planform",
+      "figure": "Figure 7",
+      "physical_page": 44,
+      "printed_page": "37 (38 blank)",
+      "title": "WGPLNF / HTPLNF — 平面形・ねじり",
+      "image": "original_fig7.png",
+      "sha256": "f615fed7cb3a3bafabc64c6d3fc16d0c9ee691ded44dcc6452e97d3276cf9428"
+    },
+    {
+      "id": "section",
+      "figure": "Figure 8",
+      "physical_page": 45,
+      "printed_page": "39 (40 blank)",
+      "title": "WGSCHR / HTSCHR — 翼型断面の定義",
+      "image": "original_fig8.png",
+      "sha256": "beaf8cb05e1ba48b7eee7e790f6fd26f0fe9a7899fe41993acc8d19934bc7f94"
+    }
+  ],
+  "convention_sources": [
+    "docs/COORDINATE_CONVENTIONS.md",
+    "docs/AIRCRAFT_CONFIGURATION.md",
+    "Volume I Figure 5 / PDF41 / printed33",
+    "Figure 6 continued / PDF43 / printed35",
+    "Figure 7 / PDF44 / printed37",
+    "Figure 8 / PDF45 / printed39"
+  ],
+  "pages": [
+    {
+      "id": "wing",
+      "title": "主翼：原典Fig7の寸法",
+      "svg": "wing.svg",
+      "source_ids": [
+        "planform"
+      ],
+      "bindings": [
+        {
+          "key": "wing.semispan",
+          "mark": "1",
+          "diagram_label": "SSPN = b/2（理論半翼幅）",
+          "xy": [
+            105,
+            290
+          ],
+          "measure": "機体中心線から片側の翼端まで。資料が全翼幅bなら半分を入力。",
+          "note": "例：全翼幅10 mなら5 m。長さ単位はGeneral & CGで選択。",
+          "related": []
+        },
+        {
+          "key": "wing.exposed_semispan",
+          "mark": "2",
+          "diagram_label": "SSPNE = b*/2（露出半翼幅）",
+          "xy": [
+            168,
+            344
+          ],
+          "measure": "胴体と翼の境界から、同じ側の翼端まで。",
+          "note": "SSPN−SSPNEは翼取付部の胴体間隙半径。胴体最大半径とは別です。",
+          "related": []
+        },
+        {
+          "key": "wing.root_chord",
+          "mark": "3",
+          "diagram_label": "CHRDR = cᵣ（理論翼根弦）",
+          "xy": [
+            473,
+            81
+          ],
+          "measure": "前縁・後縁を機体中心線へ延長した位置での弦長。",
+          "note": "胴体表面の露出翼根弦長ではありません。現在の直線テーパー入力契約。",
+          "related": []
+        },
+        {
+          "key": "wing.tip_chord",
+          "mark": "4",
+          "diagram_label": "CHRDTP = cₜ（翼端弦）",
+          "xy": [
+            598,
+            401
+          ],
+          "measure": "翼端で前縁から後縁までの弦長。",
+          "note": "主翼と尾翼の値を独立に取得してください。",
+          "related": []
+        },
+        {
+          "key": "wing.sweep_deg",
+          "mark": "5",
+          "diagram_label": "SAVSI = Λ(x/c)（後退角）",
+          "xy": [
+            454,
+            223
+          ],
+          "measure": "指定した翼弦位置の線と、スパン方向の線がなす角。",
+          "note": "後退角はdegree。前縁後退角と1/4弦後退角を混同しません。",
+          "related": [
+            "wing.sweep_chord_fraction"
+          ]
+        },
+        {
+          "key": "wing.sweep_chord_fraction",
+          "mark": "6",
+          "diagram_label": "CHSTAT = x/c（測定線）",
+          "xy": [
+            760,
+            275
+          ],
+          "measure": "前縁なら0、1/4弦線なら0.25を入力。",
+          "note": "図の破線が1/4弦線。25%を25と入力しません。",
+          "related": [
+            "wing.sweep_deg"
+          ]
+        },
+        {
+          "key": "derived.wing.taper",
+          "mark": "7",
+          "diagram_label": "テーパ比（読取専用）",
+          "xy": [
+            752,
+            334
+          ],
+          "measure": "翼端弦長と翼根弦長から既存geometryが計算。",
+          "note": "テーパ比は直接入力しません。CHRDRとCHRDTPを入力します。原典のTYPE=1へ限定した図です。",
+          "related": []
+        },
+        {
+          "key": "reference.sref",
+          "mark": "8",
+          "diagram_label": "基準面積 SREF",
+          "xy": [
+            781,
+            365
+          ],
+          "measure": "係数の基準面積をGeneral & CGへ明示入力。通常の主翼面積とは基準の定義を確認。",
+          "note": "尾翼面積をSREFへ入れません。図の形状寸法だけではSREFは自動設定されません。",
+          "related": []
+        }
+      ]
+    },
+    {
+      "id": "reference",
+      "title": "機体配置・CG：原典Fig5",
+      "svg": "reference.svg",
+      "source_ids": [
+        "synths"
+      ],
+      "bindings": [
+        {
+          "key": "datum",
+          "mark": "1",
+          "diagram_label": "共通原点・基準面",
+          "xy": [
+            55,
+            348
+          ],
+          "measure": "機首など共通のX原点とZ基準面を定義し、文章でも記録。",
+          "note": "全てのBODY X、XW、XH、XCGを同じ原点で入力。図は機首X=0の例。",
+          "related": [
+            "length_unit"
+          ]
+        },
+        {
+          "key": "reference.xw",
+          "mark": "2",
+          "diagram_label": "主翼の理論翼根前縁 XW",
+          "xy": [
+            311,
+            113
+          ],
+          "measure": "共通原点から主翼中心線上の理論翼根前縁までの前後距離。",
+          "note": "露出翼根前縁や空力中心・MAC前縁ではありません。",
+          "related": []
+        },
+        {
+          "key": "reference.xcg",
+          "mark": "3",
+          "diagram_label": "重心位置 XCG",
+          "xy": [
+            335,
+            240
+          ],
+          "measure": "共通原点からCGまでの前後距離。後方が正。",
+          "note": "%MACの数字を直接入力しません。MAC前縁の位置とMAC長を使い、同じ原点の実長位置を取得。",
+          "related": []
+        },
+        {
+          "key": "horizontal_tail.xh",
+          "mark": "4",
+          "diagram_label": "尾翼の理論翼根前縁 XH",
+          "xy": [
+            591,
+            103
+          ],
+          "measure": "共通原点から水平尾翼の理論翼根前縁まで。",
+          "note": "Volume I Fig5のXH。主翼後縁からの距離ではなく、共通原点からの位置です。",
+          "related": []
+        },
+        {
+          "key": "reference.zw",
+          "mark": "5",
+          "diagram_label": "主翼高さ ZW",
+          "xy": [
+            230,
+            347
+          ],
+          "measure": "共通基準面から理論翼根基準点までの高さ。上方正。",
+          "note": "Volume I Fig5：上向き正。露出翼根ではなく理論翼根の基準点です。",
+          "related": []
+        },
+        {
+          "key": "reference.zcg",
+          "mark": "6",
+          "diagram_label": "重心高さ ZCG",
+          "xy": [
+            503,
+            382
+          ],
+          "measure": "共通基準面からCGまでの高さ。上方正。",
+          "note": "ZWやZHとの差を入力する欄ではありません。",
+          "related": []
+        },
+        {
+          "key": "horizontal_tail.zh",
+          "mark": "7",
+          "diagram_label": "水平尾翼高さ ZH",
+          "xy": [
+            715,
+            347
+          ],
+          "measure": "共通基準面から尾翼の理論翼根基準点まで。上方正。",
+          "note": "Volume I Fig5：理論翼根基準点、上向き正。主翼との差を直接入力する欄ではありません。",
+          "related": []
+        },
+        {
+          "key": "reference.cbarr",
+          "mark": "8",
+          "diagram_label": "基準翼弦長 CBARR",
+          "xy": [
+            794,
+            454
+          ],
+          "measure": "モーメント等の基準として採用する翼弦長を明示入力。",
+          "note": "MACを採用する場合も、その定義と値を確認。CHRDRやSREFとは別入力。",
+          "related": []
+        }
+      ]
+    },
+    {
+      "id": "angles",
+      "title": "取付角・上反角・ねじり",
+      "svg": "angles.svg",
+      "source_ids": [
+        "synths",
+        "planform"
+      ],
+      "bindings": [
+        {
+          "key": "wing.dihedral_deg",
+          "mark": "1",
+          "diagram_label": "主翼上反角 Γ",
+          "xy": [
+            455,
+            157
+          ],
+          "measure": "正面から見た翼と水平線の角度。翼端が上がる向きが正。",
+          "note": "入力できても現在のmethodが非ゼロ上反角へ対応するとは限りません。",
+          "related": []
+        },
+        {
+          "key": "reference.aliw_deg",
+          "mark": "2",
+          "diagram_label": "主翼取付角 i",
+          "xy": [
+            425,
+            314
+          ],
+          "measure": "機体基準面に対する翼根弦線の角度。前縁上がりが正。",
+          "note": "飛行迎角alpha_degへ取付角を足して入力しません。既存engineが区別します。",
+          "related": []
+        },
+        {
+          "key": "wing.twist_deg",
+          "mark": "3",
+          "diagram_label": "主翼ねじり TWISTA",
+          "xy": [
+            785,
+            180
+          ],
+          "measure": "露出翼根から翼端への弦線方向の変化。翼端前縁が下がる方向は負。",
+          "note": "Volume I Fig7。現在の計算branchはzero-twist制限を持ちます。実機値を0へ改変しません。",
+          "related": []
+        },
+        {
+          "key": "horizontal_tail.planform.dihedral_deg",
+          "mark": "4",
+          "diagram_label": "尾翼上反角",
+          "xy": [
+            455,
+            209
+          ],
+          "measure": "水平尾翼について独立に測った上反角。",
+          "note": "同じ正面図の読み方。主翼の値をそのままコピーしません。",
+          "related": []
+        },
+        {
+          "key": "horizontal_tail.alih_deg",
+          "mark": "5",
+          "diagram_label": "尾翼取付角",
+          "xy": [
+            375,
+            355
+          ],
+          "measure": "水平尾翼の翼根弦線と共通基準面の角度。",
+          "note": "主翼との相対角ではありません。",
+          "related": []
+        },
+        {
+          "key": "horizontal_tail.planform.twist_deg",
+          "mark": "6",
+          "diagram_label": "尾翼ねじり",
+          "xy": [
+            785,
+            233
+          ],
+          "measure": "水平尾翼の露出翼根から翼端へのねじり。前縁下がりは負。",
+          "note": "未対応branchではNotAvailable。",
+          "related": []
+        },
+        {
+          "key": "alpha_deg",
+          "mark": "7",
+          "diagram_label": "飛行迎角 α",
+          "xy": [
+            785,
+            394
+          ],
+          "measure": "機体基準と流れの迎角をFlight Conditionへ一覧で入力。",
+          "note": "飛行迎角一覧を入力。取付角や零揚力角を先に加減しません。",
+          "related": []
+        }
+      ]
+    },
+    {
+      "id": "body",
+      "title": "胴体：原典Fig6のstation/断面",
+      "svg": "body.svg",
+      "source_ids": [
+        "body"
+      ],
+      "bindings": [
+        {
+          "key": "body.x",
+          "mark": "1",
+          "diagram_label": "断面の前後位置 X[j]",
+          "xy": [
+            311,
+            320
+          ],
+          "measure": "各断面までの前後距離を、共通原点から増加順に入力。",
+          "note": "Fuselageのstation表は1行が1断面。全長だけを全行へ入力しません。",
+          "related": []
+        },
+        {
+          "key": "body.r",
+          "mark": "2",
+          "diagram_label": "R[i] = rᵢ（局所平面形半幅）",
+          "xy": [
+            779,
+            134
+          ],
+          "measure": "原典では各断面の平面形半幅。現在の円形ELLIP=1 branchでは半径です。直径なら半分を入力。",
+          "note": "R_ONLYならXとRを入力。胴体最大径を全断面の直径として複製しません。",
+          "related": []
+        },
+        {
+          "key": "body.s",
+          "mark": "3",
+          "diagram_label": "断面積 S[j]",
+          "xy": [
+            784,
+            182
+          ],
+          "measure": "その断面の断面積。長さ単位mならm²、ftならft²。",
+          "note": "S_ONLYならXとS。R_S_P_EXPLICITでは明示R/S/Pを保持し、勝手に円へ補正しません。",
+          "related": []
+        },
+        {
+          "key": "body.p",
+          "mark": "4",
+          "diagram_label": "断面周長 P[j]",
+          "xy": [
+            784,
+            299
+          ],
+          "measure": "その断面の外周の長さ。面積や直径とは別量。",
+          "note": "R_S_P_EXPLICITを選んだ場合に明示。無効な列へ0を埋める必要はありません。",
+          "related": []
+        },
+        {
+          "key": "body.method",
+          "mark": "5",
+          "diagram_label": "計算法・断面branch",
+          "xy": [
+            784,
+            327
+          ],
+          "measure": "METHOD/ELLIPは形の寸法ではなく計算法・断面branchの指定。",
+          "note": "現在の軸対称METHOD1/ELLIP1制限を維持。角形断面を円形として入力しません。",
+          "related": [
+            "body.ellip"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tail",
+      "title": "水平尾翼：原典Fig7の寸法",
+      "svg": "tail.svg",
+      "source_ids": [
+        "planform",
+        "synths"
+      ],
+      "bindings": [
+        {
+          "key": "horizontal_tail.planform.semispan",
+          "mark": "1",
+          "diagram_label": "SSPN = b/2（理論半翼幅）",
+          "xy": [
+            105,
+            290
+          ],
+          "measure": "機体中心線から片側の翼端まで。資料が全翼幅bなら半分を入力。",
+          "note": "例：全翼幅10 mなら5 m。長さ単位はGeneral & CGで選択。",
+          "related": []
+        },
+        {
+          "key": "horizontal_tail.planform.exposed_semispan",
+          "mark": "2",
+          "diagram_label": "SSPNE = b*/2（露出半翼幅）",
+          "xy": [
+            168,
+            344
+          ],
+          "measure": "胴体と翼の境界から、同じ側の翼端まで。",
+          "note": "SSPN−SSPNEは翼取付部の胴体間隙半径。胴体最大半径とは別です。",
+          "related": []
+        },
+        {
+          "key": "horizontal_tail.planform.root_chord",
+          "mark": "3",
+          "diagram_label": "CHRDR = cᵣ（理論翼根弦）",
+          "xy": [
+            473,
+            81
+          ],
+          "measure": "前縁・後縁を機体中心線へ延長した位置での弦長。",
+          "note": "胴体表面の露出翼根弦長ではありません。現在の直線テーパー入力契約。",
+          "related": []
+        },
+        {
+          "key": "horizontal_tail.planform.tip_chord",
+          "mark": "4",
+          "diagram_label": "CHRDTP = cₜ（翼端弦）",
+          "xy": [
+            598,
+            401
+          ],
+          "measure": "翼端で前縁から後縁までの弦長。",
+          "note": "主翼と尾翼の値を独立に取得してください。",
+          "related": []
+        },
+        {
+          "key": "horizontal_tail.planform.sweep_deg",
+          "mark": "5",
+          "diagram_label": "SAVSI = Λ(x/c)（後退角）",
+          "xy": [
+            454,
+            223
+          ],
+          "measure": "指定した翼弦位置の線と、スパン方向の線がなす角。",
+          "note": "後退角はdegree。前縁後退角と1/4弦後退角を混同しません。",
+          "related": [
+            "horizontal_tail.planform.sweep_chord_fraction"
+          ]
+        },
+        {
+          "key": "horizontal_tail.planform.sweep_chord_fraction",
+          "mark": "6",
+          "diagram_label": "CHSTAT = x/c（測定線）",
+          "xy": [
+            760,
+            275
+          ],
+          "measure": "前縁なら0、1/4弦線なら0.25を入力。",
+          "note": "図の破線が1/4弦線。25%を25と入力しません。",
+          "related": [
+            "horizontal_tail.planform.sweep_deg"
+          ]
+        },
+        {
+          "key": "horizontal_tail.xh",
+          "mark": "7",
+          "diagram_label": "尾翼の位置は側面図へ",
+          "xy": [
+            786,
+            350
+          ],
+          "measure": "XHは共通原点から理論翼根前縁まで。",
+          "note": "Volume I Fig5のXH。主翼後縁からの距離ではなく、共通原点からの位置です。",
+          "related": [
+            "horizontal_tail.zh",
+            "horizontal_tail.alih_deg"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "section",
+      "title": "主翼断面：原典Fig8の定義",
+      "svg": "section.svg",
+      "source_ids": [
+        "section"
+      ],
+      "bindings": [
+        {
+          "key": "section.tovc",
+          "mark": "1",
+          "diagram_label": "最大厚さ比 t/c",
+          "xy": [
+            333,
+            234
+          ],
+          "measure": "最大翼厚を弦長で割った比率。",
+          "note": "12%なら0.12。翼厚の実長や12をそのまま入れません。",
+          "related": []
+        },
+        {
+          "key": "section.xovc",
+          "mark": "2",
+          "diagram_label": "最大厚さ位置 xₜ/c",
+          "xy": [
+            290,
+            316
+          ],
+          "measure": "前縁から最大厚さ位置までを弦長で割った比率。",
+          "note": "最大厚さ位置が前縁から30%なら0.30。原典Figure 8のXOVCはfraction of chord。",
+          "related": []
+        },
+        {
+          "key": "section.leri",
+          "mark": "3",
+          "diagram_label": "前縁半径比 r₀/c",
+          "xy": [
+            63,
+            263
+          ],
+          "measure": "翼型の前縁半径を弦長で割った比。",
+          "note": "胴体半径や最大翼厚とは別。粗い図から任意の円を当てて補完しません。",
+          "related": []
+        },
+        {
+          "key": "section.camber",
+          "mark": "4",
+          "diagram_label": "キャンバーの有無",
+          "xy": [
+            660,
+            146
+          ],
+          "measure": "翼型資料から平均線の曲がりの有無を判定。",
+          "note": "上反角や取付角ではありません。対応methodの制限は既存チェックを維持します。",
+          "related": []
+        },
+        {
+          "key": "section.swafp_deg",
+          "mark": "5",
+          "diagram_label": "零揚力角・追加断面データ",
+          "xy": [
+            785,
+            445
+          ],
+          "measure": "零揚力角は翼型の空力資料からdegreeで取得。断面揚力傾斜等も別途必要。",
+          "note": "Figure 8の形状量と空力量を区別。NACA推算の適用可否は既存機能で確認。DELTAYは6%と0.15%位置の翼型縦座標差（percent chord）で、t/cとは別です。",
+          "related": [
+            "section.deltay",
+            "section.clmax",
+            "section.cmo",
+            "section.cla_per_degree"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tail_section",
+      "title": "尾翼断面：原典Fig8の定義",
+      "svg": "tail_section.svg",
+      "source_ids": [
+        "section"
+      ],
+      "bindings": [
+        {
+          "key": "horizontal_tail_section.tovc",
+          "mark": "1",
+          "diagram_label": "最大厚さ比 t/c",
+          "xy": [
+            333,
+            234
+          ],
+          "measure": "最大翼厚を弦長で割った比率。",
+          "note": "12%なら0.12。翼厚の実長や12をそのまま入れません。",
+          "related": []
+        },
+        {
+          "key": "horizontal_tail_section.xovc",
+          "mark": "2",
+          "diagram_label": "最大厚さ位置 xₜ/c",
+          "xy": [
+            290,
+            316
+          ],
+          "measure": "前縁から最大厚さ位置までを弦長で割った比率。",
+          "note": "最大厚さ位置が前縁から30%なら0.30。原典Figure 8のXOVCはfraction of chord。",
+          "related": []
+        },
+        {
+          "key": "horizontal_tail_section.leri",
+          "mark": "3",
+          "diagram_label": "前縁半径比 r₀/c",
+          "xy": [
+            63,
+            263
+          ],
+          "measure": "翼型の前縁半径を弦長で割った比。",
+          "note": "胴体半径や最大翼厚とは別。粗い図から任意の円を当てて補完しません。",
+          "related": []
+        },
+        {
+          "key": "horizontal_tail_section.camber",
+          "mark": "4",
+          "diagram_label": "キャンバーの有無",
+          "xy": [
+            660,
+            146
+          ],
+          "measure": "翼型資料から平均線の曲がりの有無を判定。",
+          "note": "上反角や取付角ではありません。対応methodの制限は既存チェックを維持します。",
+          "related": []
+        },
+        {
+          "key": "horizontal_tail_section.swafp_deg",
+          "mark": "5",
+          "diagram_label": "零揚力角・追加断面データ",
+          "xy": [
+            785,
+            445
+          ],
+          "measure": "零揚力角は翼型の空力資料からdegreeで取得。断面揚力傾斜等も別途必要。",
+          "note": "Figure 8の形状量と空力量を区別。NACA推算の適用可否は既存機能で確認。DELTAYは6%と0.15%位置の翼型縦座標差（percent chord）で、t/cとは別です。",
+          "related": [
+            "horizontal_tail_section.deltay",
+            "horizontal_tail_section.clmax",
+            "horizontal_tail_section.cmo",
+            "horizontal_tail_section.clalpa"
+          ]
+        }
+      ]
+    }
+  ],
+  "differences": [
+    [
+      "原典Fig5 SYNTHS",
+      "XW/XH、ZW/ZH、XCG/ZCG",
+      "共通原点と基準面。Xは後方正、Zは上方正。原図の上下配置は例であり、ゼロを指示しない。"
+    ],
+    [
+      "原典Fig7 の折れ曲がり翼も含む図",
+      "TYPE=1直線テーパーだけを再作図",
+      "CHRDBP/SSPNOP、外翼側角度、垂直尾翼・腹びれ・SHB等は現在の共通入力では対象外。"
+    ],
+    [
+      "原典Fig6 のR = local planform half width",
+      "円形断面の例では半径",
+      "ELLIP≠1や非対称ZU/ZLへの対応を意味しない。半径と直径、SREFと断面積S[i]を区別。"
+    ],
+    [
+      "原典Fig8 の断面座標図と定義表",
+      "定義を説明する拡大翼型補助図",
+      "外形から未対応の空力データを推測しない。NACA4推算は別機能の明示操作と適用条件に従う。"
+    ],
+    [
+      "基準面積SREF / 基準翼弦CBARR",
+      "General & CGで明示入力",
+      "任意の基準量。図の面積・翼根弦から自動設定する指示ではない。"
+    ],
+    [
+      "青い番号・日本語・入力欄移動",
+      "Modern DATCOMが追加した操作案内",
+      "原図の記号ではない。寸法図は入力中の機体を描画する3面図とは別。"
+    ]
+  ],
+  "historical_comparison": [
+    [
+      "全翼幅 b",
+      "半翼幅 SSPN",
+      "b/2を入力。SSPNEは胴体境界から翼端まで。"
+    ],
+    [
+      "テーパ比 λ",
+      "翼根・翼端弦長",
+      "λの直接入力欄はない。翼根弦長cᵣと翼端弦長cₜを入力し、既存geometryで確認。"
+    ],
+    [
+      "主翼面積 S",
+      "基準面積 SREF",
+      "同一の定義なら採用可能。自動転記しない。尾翼面積を共通SREFへ入力しない。"
+    ],
+    [
+      "KMAP ZW/ZH",
+      "Modern DATCOM ZW/ZH",
+      "KMAPは下向き正・露出翼根等。こちらは上向き正・理論翼根基準。位置と符号の両方を確認。"
+    ],
+    [
+      "Lwh",
+      "XH",
+      "主翼後縁からの相対距離ではなく共通原点から尾翼理論翼根前縁まで。"
+    ],
+    [
+      "xt [%]",
+      "XOVC [fraction]",
+      "30%なら0.30。断面の翼弦基準を確認。"
+    ],
+    [
+      "胴体径 d",
+      "BODY R[j]",
+      "直径の半分が半径。各stationの分布が必要。"
+    ],
+    [
+      "フラップ・エルロン・エレベータ・ラダー",
+      "対応する共通入力欄なし",
+      "この図解では機能を追加しない。別の角度欄や翼端寸法に代入しない。"
+    ],
+    [
+      "垂直尾翼・ナセル・ウイングレット・折れ曲がり翼",
+      "現在の共通formには対応欄なし",
+      "水平尾翼や単純テーパーへ読み替えない。"
+    ],
+    [
+      "後縁角 φTE",
+      "対応する直接入力欄なし",
+      "DELTAYや零揚力角へ代入しない。"
+    ]
+  ]
+}

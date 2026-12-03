@@ -1,0 +1,224 @@
+"""Export observed Original DATCOM fields. No aerodynamic calculations or COM.
+
+XlsxWriter is an application runtime dependency of the GUI extra. All numbers
+come from the existing lossless parser, at the precision printed by DATCOM.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import json
+import math
+import os
+from pathlib import Path
+import tempfile
+
+from .native_result_catalog import HEADERS, coefficient_records, symbol_parts
+from .native_quantity_report import quantity_report
+from .native_result_labels import KINDS, configuration_label, result_labels
+from .validation.parser import FLIGHT_COLUMNS
+
+
+RESULT_HEADERS = (*HEADERS, "迎角 α [deg]", "Mach", "構成", "CASEID", "表番号",
+                  "出力種別", "原文印字", "原文行", "原文状態コード", "操舵等の条件",
+                  "機体区分", "機体構成（日本語）", "出力種別（日本語）")
+
+
+def printed_number_format(raw):
+    """Use printed precision only; retain the original token in a separate cell."""
+    token = raw.strip().upper().replace("D", "E")
+    mantissa = token.split("E")[0]
+    decimals = len(mantissa.split(".")[1]) if "." in mantissa else 0
+    return "0" + ("." + "0" * decimals if decimals else "") + ("E+00" if "E" in token else "")
+
+
+def export_result_excel(result, path, *, build_info=None, curves=(), deck=""):
+    """Atomically publish a workbook for a successful run (lifecycle checked by GUI)."""
+    if not result.successful or result.output is None or not result.output.complete:
+        raise ValueError("完了した計算結果がありません。再計算してください。")
+    path = Path(path)
+    if path.suffix.lower() != ".xlsx":
+        raise ValueError("Excel出力には .xlsx を指定してください。")
+    report = quantity_report(result.output)
+    descriptions = {str(i): label for i,label in enumerate(result_labels(result.output,deck),1)}
+    count = len(report)
+    if count > 1_048_570:
+        raise ValueError("Excelの行数上限を超えます。入力ケースを分割してください。")
+    import xlsxwriter
+
+    # Write beside the destination and replace only after a complete ZIP exists.
+    # Failed/locked-file exports cannot leave a partially written destination.
+    with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".xlsx", delete=False) as file:
+        temporary = Path(file.name)
+    try:
+        with xlsxwriter.Workbook(temporary, {"strings_to_formulas": False,
+                                            "strings_to_urls": False}) as book:
+            book.set_properties({"title": "Modern DATCOM 計算結果", "author": "Modern DATCOM",
+                                 "comments": "Original Digital DATCOM printed output; no recomputation"})
+            base = {"font_name": "Yu Gothic", "font_size": 11, "valign": "vcenter"}
+            text = book.add_format(base)
+            wrap = book.add_format({**base, "text_wrap": True})
+            title = book.add_format({**base, "bold": True, "font_size": 15, "font_color": "#153C60"})
+            head = book.add_format({**base, "bold": True, "text_wrap": True,
+                                    "font_color": "#FFFFFF", "bg_color": "#244C70"})
+            missing = book.add_format({**base, "font_color": "#845009", "bg_color": "#FFF2CC"})
+            sub = book.add_format({"font_script": 2, "italic": True, "font_name": "Cambria"})
+            normal = book.add_format({"italic": True, "font_name": "Cambria"})
+            numeric_formats = {}
+
+            def write_value(sheet, row, col, value, raw=""):
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    if not math.isfinite(value):
+                        raise ValueError("非有限値は数値セルに保存できません。原文状態を確認してください。")
+                    fmt = printed_number_format(raw) if raw.strip() else "0.###############"
+                    if fmt not in numeric_formats:
+                        numeric_formats[fmt] = book.add_format({**base, "num_format": fmt})
+                    sheet.write_number(row, col, value, numeric_formats[fmt])
+                elif value is not None:
+                    sheet.write_string(row, col, str(value), text)
+
+            sheet = book.add_worksheet("係数一覧")
+            sheet.hide_gridlines(2)
+            sheet.write(0, 0, "Original Digital DATCOM — 係数・微係数一覧", title)
+            sheet.write(1, 0, "全ケース・構成・飛行条件・迎角。フィルターで対象を絞り込めます。", text)
+            sheet.write(2, 0, "計算値は原文の表示精度。NDM / NA / 空欄はゼロではありません。未印字の内部値は取得していません。", text)
+            sheet.set_row(0, 28)
+            sheet.set_row(3, 32)
+            for col, label in enumerate(RESULT_HEADERS):
+                sheet.write(3, col, label, head)
+            widths = [18, 62, 25, 17, 25, 32, 17, 12, 50, 52, 10, 24, 18, 12, 23, 28, 33, 49, 33]
+            for col, width in enumerate(widths):
+                sheet.set_column(col, col, width, text)
+            sheet.freeze_panes(4, 3)
+            sheet.set_zoom(85)
+            row_number = 4
+            for entry in report:
+                record = entry.coefficient
+                mach = entry.context.get("flight", {}).get("MACH", {}).get("value")
+                runs = symbol_parts(record.symbol_html)
+                if len(runs) > 1:
+                    args = [item for string, is_sub in runs for item in (sub if is_sub else normal, string)]
+                    sheet.write_rich_string(row_number, 0, *args, text)
+                else:
+                    sheet.write_string(row_number, 0, runs[0][0] if runs else "—", text)
+                sheet.write_string(row_number, 1, record.meaning, wrap)
+                sheet.write_string(row_number, 2, record.datcom_symbol, text)
+                if record.value is None:
+                    sheet.write_string(row_number, 3, record.display_value, missing)
+                else:
+                    write_value(sheet, row_number, 3, record.value, record.raw)
+                sheet.write_string(row_number, 4, record.unit, wrap)
+                sheet.write_string(row_number, 5, record.display_status, text if record.value is not None else missing)
+                description = descriptions.get(entry.table_number)
+                heading = entry.context.get("configuration")
+                values = [record.alpha, mach, heading, entry.context.get("case_id"),
+                          entry.table_number, entry.kind, record.raw, record.source_line or None, record.status, entry.condition,
+                          description.scope if description else None, configuration_label(heading) if heading else None,
+                          KINDS.get(entry.kind,entry.kind)]
+                for col, value in enumerate(values, 6):
+                    write_value(sheet, row_number, col, value)
+                sheet.set_row(row_number, 46 if record.datcom_symbol == "XCP" else 32)
+                row_number += 1
+            sheet.autofilter(3, 0, row_number - 1, len(RESULT_HEADERS) - 1)
+
+            conditions = book.add_worksheet("計算条件")
+            conditions.hide_gridlines(2)
+            conditions.write(0, 0, "各出力表の条件・基準量（原文の単位を保持）", title)
+            conditions.write(1, 0, "同じCASEID・Machでも表番号で区別します。flight値の単位は「原文単位行」を参照してください。", text)
+            labels = ("表番号", "CASEID", "構成", "出力種別", "微係数の単位規約", "原文ヘッダー行",
+                      "原文単位行", *FLIGHT_COLUMNS)
+            conditions.write_row(3, 0, labels, head)
+            conditions.set_row(3, 32)
+            conditions.set_column(0, 0, 10)
+            conditions.set_column(1, 2, 60)
+            conditions.set_column(3, 5, 24)
+            conditions.set_column(6, 6, 70)
+            conditions.set_column(7, len(labels) - 1, 22)
+            for n, table in enumerate(result.output.tables, 1):
+                context = table.context
+                vals = [n, context.get("case_id"), context.get("configuration"), table.kind,
+                        context.get("derivative_units") or "UNKNOWN", table.header_line, context.get("flight_units_raw")]
+                for col, value in enumerate(vals):
+                    write_value(conditions, n + 3, col, value)
+                for col, key in enumerate(FLIGHT_COLUMNS, 7):
+                    cell = context.get("flight", {}).get(key, {})
+                    value = cell.get("value") if cell.get("status") == "value" else cell.get("raw", "")
+                    write_value(conditions, n + 3, col, value, cell.get("raw", ""))
+            conditions.freeze_panes(4, 1)
+            conditions.autofilter(3, 0, len(result.output.tables) + 3, len(labels) - 1)
+
+            info = book.add_worksheet("出力情報")
+            info.hide_gridlines(2)
+            info.set_column(0, 0, 30)
+            info.set_column(1, 1, 110, wrap)
+            info.write_row(0, 0, ["項目", "内容"], head)
+            entries = {
+                "作成時刻 UTC": datetime.now(timezone.utc).isoformat(),
+                "実行状態": result.status, "実行メッセージ": result.reason,
+                "結果archive": str(result.archive), "一覧行数": count,
+                "数値の精度": "Original DATCOMが印字した数値です。未印字内部真値の一致・実機精度は保証しません。",
+                "対象": "static / dynamic / downwashと対応OUTPT2操舵表。比較一覧の未出力量も状態付きで掲載。未解析のTRIM・PART/DUMP等は原文出力シートを参照。",
+                "状態": "NDM=方法なし、NA=非該当、blank=未出力、overflow=桁あふれ、nonfinite=非有限値。ゼロへ補完しません。",
+                "符号・単位": "原版の符号とPER DEGREE / PER RADIANを保持。CN=法線力、CNB=ヨー、CL=揚力、CLB=ロール。",
+                "記号・意味の資料": "Digital DATCOM Volume I §6.1.3 pp.94–95 / §6.1.4 p.96; INTERM / SWRITE",
+                "原文出力SHA256": result.output.source_sha256,
+                "実行metadata": json.dumps(result.metadata, ensure_ascii=False, default=str),
+                "アプリbuild": json.dumps(build_info or {}, ensure_ascii=False, default=str),
+            }
+            for row, (key, value) in enumerate(entries.items(), 1):
+                info.write(row, 0, key, text)
+                # Build manifests can be large. Do not put the full file-hash inventory in a cell.
+                if key == "アプリbuild":
+                    value = json.dumps({k: v for k, v in (build_info or {}).items()
+                                        if k not in ("source_files", "runtime_resources")}, ensure_ascii=False, default=str)
+                if len(str(value)) > 32767:
+                    raise ValueError("実行metadataがExcelセルの上限を超えます。JSON archiveを利用してください。")
+                info.write(row, 1, value, wrap)
+                info.set_row(row, 60 if key in ("実行metadata", "アプリbuild") else 34)
+            info.freeze_panes(1, 1)
+            raw_sheet = book.add_worksheet("原文出力")
+            raw_sheet.write_row(0, 0, ["原文行", "DATCOM原文（未解析の出力も保持）"], head)
+            raw_sheet.set_column(0, 0, 12)
+            raw_sheet.set_column(1, 1, 145)
+            mono = book.add_format({"font_name": "Consolas", "font_size": 10})
+            for i, line in enumerate(result.output.raw_lines, 1):
+                raw_sheet.write_number(i, 0, i)
+                raw_sheet.write_string(i, 1, line, mono)
+            raw_sheet.freeze_panes(1, 1)
+            if curves:
+                _write_study_chart(book, curves, head)
+        os.replace(temporary, path)
+    except xlsxwriter.exceptions.XlsxWriterException as exc:
+        raise OSError(f"Excelファイルを保存できません: {exc}") from exc
+    finally:
+        temporary.unlink(missing_ok=True)
+    return path
+
+
+def _write_study_chart(book, curves, header_format):
+    sheet=book.add_worksheet("縦安定・設計比較")
+    sheet.activate()
+    chart=book.add_chart({"type":"scatter","subtype":"straight_with_markers"})
+    chart.set_title({"name":curves[0].quantity+" – 迎角"})
+    chart.set_x_axis({"name":"迎角 α [deg]"})
+    chart.set_y_axis({"name":f"{curves[0].quantity} [{curves[0].unit}]"})
+    chart.set_legend({"position":"bottom"})
+    for index,c in enumerate(curves):
+        col=3*index
+        sheet.set_column(col,col+2,23)
+        sheet.write_string(0,col,c.name)
+        sheet.write_string(1,col,c.context)
+        sheet.write_string(2,col,c.run)
+        sheet.write(3,col,f"原文見出し {c.line} 行")
+        sheet.write_row(4,col,["迎角 [deg]",c.quantity+" ["+c.unit+"]","原文状態"],header_format)
+        for row,(alpha,value,raw,status) in enumerate(c.samples,5):
+            sheet.write(row,col,alpha)
+            sheet.write(row,col+1,value)
+            sheet.write_string(row,col+2,status if status=="value" else status+" "+raw)
+        if c.samples:
+            color=("#1769b0","#af4711")[index]
+            chart.add_series({"name":c.name,"categories":[sheet.name,5,col,4+len(c.samples),col],
+                              "values":[sheet.name,5,col+1,4+len(c.samples),col+1],
+                              "line":{"color":color,"dash_type":"dash" if index else "solid"},
+                              "marker":{"type":"square" if index else "circle","size":4}})
+    chart.show_blanks_as("gap")
+    sheet.insert_chart(5,len(curves)*3+1,chart,{"x_scale":1.45,"y_scale":1.45})

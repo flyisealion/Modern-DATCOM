@@ -1,0 +1,75 @@
+{
+  "source_sha256": "03eb47b94bdcb3aa0865b34fd496c67d4b65bec4ee6e4635ae3cb2c3de8d1a88",
+  "compiler_version": "GNU Fortran (Rev4, Built by MSYS2 project) 16.2.0\nCopyright (C) 2026 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+  "flags": [
+    "-std=legacy"
+  ],
+  "cases": {
+    "windows/ex1": {
+      "semantic_sha256": "6111a27ddaa2da9a47b265b2da491c5dbeeea803412afe52c8136391a2cc8071"
+    },
+    "linux/ex1": {
+      "semantic_sha256": "456f0570670b2acbb4a0cadb6a05656cda2c176c59f3840ed96558cbe1d0ccda"
+    },
+    "windows/ex2": {
+      "semantic_sha256": "0c1feee0a253bd18db05967327bb2665d21aaf5650899db3081c42fd32da183a"
+    },
+    "linux/ex2": {
+      "semantic_sha256": "0c1feee0a253bd18db05967327bb2665d21aaf5650899db3081c42fd32da183a"
+    },
+    "windows/ex3": {
+      "semantic_sha256": "5b098376a24cd6b45ca66ecf89f1f5e4787c8771d0389eb87f3aa5928f90e291"
+    },
+    "linux/ex3": {
+      "semantic_sha256": "5b098376a24cd6b45ca66ecf89f1f5e4787c8771d0389eb87f3aa5928f90e291"
+    },
+    "windows/ex4": {
+      "semantic_sha256": "ffb791f3a56dd1011576a0fd93227b2ce009e7fe9ff4a245b2d3c2138c815d30"
+    },
+    "linux/ex4": {
+      "semantic_sha256": "ffb791f3a56dd1011576a0fd93227b2ce009e7fe9ff4a245b2d3c2138c815d30"
+    },
+    "windows/ex5": {
+      "semantic_sha256": "3377a2d5de9509bbfe791ef5bf7092c89d08f6cc982dfe3f695922761529a146"
+    },
+    "linux/ex5": {
+      "semantic_sha256": "3377a2d5de9509bbfe791ef5bf7092c89d08f6cc982dfe3f695922761529a146"
+    },
+    "windows/ex6": {
+      "semantic_sha256": "bab9d451c55064b79320c6ff974004e4f94c4d81c956ac8a2b68136f43864c08"
+    },
+    "linux/ex6": {
+      "semantic_sha256": "bab9d451c55064b79320c6ff974004e4f94c4d81c956ac8a2b68136f43864c08"
+    },
+    "windows/ex7": {
+      "semantic_sha256": "df74a50e19ce69b4c28bb0308d050b67df4ecc79d1bd3e9442247ea9907c6752"
+    },
+    "linux/ex7": {
+      "semantic_sha256": "df74a50e19ce69b4c28bb0308d050b67df4ecc79d1bd3e9442247ea9907c6752"
+    },
+    "windows/ex8": {
+      "semantic_sha256": "84cb58c6e478c6894166dcf906bf8677a2fc46cbe1e058edf02f17e40c8b4649"
+    },
+    "linux/ex8": {
+      "semantic_sha256": "84cb58c6e478c6894166dcf906bf8677a2fc46cbe1e058edf02f17e40c8b4649"
+    },
+    "windows/ex9": {
+      "semantic_sha256": "77f6ff4bfecb703dd07dd7a0bfd84e6715a88bb657b68f6c12230335bd236abf"
+    },
+    "linux/ex9": {
+      "semantic_sha256": "77f6ff4bfecb703dd07dd7a0bfd84e6715a88bb657b68f6c12230335bd236abf"
+    },
+    "windows/ex10": {
+      "semantic_sha256": "cc53c3d5b5d742d7e2988c87a96d55612b5af47c4ddcbf8963121fa7cf7b32d3"
+    },
+    "linux/ex10": {
+      "semantic_sha256": "cc53c3d5b5d742d7e2988c87a96d55612b5af47c4ddcbf8963121fa7cf7b32d3"
+    },
+    "windows/ex11": {
+      "semantic_sha256": "8b69f4e494c471a53479518ac4f9b151bc79bf2f8bb635c8369ec74ac0dc4a96"
+    },
+    "linux/ex11": {
+      "semantic_sha256": "8b69f4e494c471a53479518ac4f9b151bc79bf2f8bb635c8369ec74ac0dc4a96"
+    }
+  }
+}

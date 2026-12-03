@@ -1,0 +1,56 @@
+# Modern DATCOM
+
+Windowsで航空機の形状・飛行条件を入力し、Original Digital DATCOMを実行する日本語GUIです。3D形状と正投影三面図で入力を確認し、機体全体・部品ごとの空力係数、微係数、原文行を比較できます。結果はExcel、CSV、JSON、原文で保存できます。
+
+## Windowsでソースから起動する
+
+検証対象はWindows x64、CPython 3.11 x64、MSYS2 UCRT64版GNU Fortranです。以下はリポジトリの最上位で実行するPowerShellコマンドです。ビルドツールは [MSYS2](https://www.msys2.org/) のUCRT64シェルで `pacman -S --needed mingw-w64-ucrt-x86_64-gcc-fortran mingw-w64-ucrt-x86_64-binutils` で導入できます。
+
+```powershell
+$env:Path = "C:\msys64\ucrt64\bin;$env:Path"
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-windows.lock
+.\.venv\Scripts\python.exe -m pip install --no-build-isolation -e .
+.\.venv\Scripts\python.exe scripts/build_native_engine.py --compiler gfortran
+.\.venv\Scripts\python.exe scripts/run_gui.py
+```
+
+初回にFortranからエンジンを作成します。次回からは最後のコマンドで起動できます。エンジンの入力元とDLLはSHA-256で検査されます。通常の開発はリポジトリ内での編集可能インストールに対応しています。
+
+## 最初の計算
+
+1. 「はじめに」でセスナ172Sまたはボーイング747-100を選びます。使用した実機寸法、モデル化した形状、代用した翼型は「サンプルの寸法・出典・近似箇所を見る」で確認できます。
+2. 「入力形状」で形状と飛行条件を確認し、「Original DATCOMで計算」を押します。
+3. 「結果・グラフ」で機体全体または部品を選び、迎角ごとの値を確認します。「Calculation Details」で元の出力行と単位を確認できます。
+
+操作と出力の説明は[利用ガイド](data/native_backend/DISTRIBUTION_README.txt)を参照してください。
+
+## 開発・検証・配布ビルド
+
+```powershell
+$env:QT_QPA_PLATFORM = "offscreen"
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_native*.py"
+.\.venv\Scripts\python.exe scripts/run_gui.py --native-smoke-report build/source/smoke.json
+.\.venv\Scripts\python.exe scripts/build_original_windows.py --dist dist/release
+$exe = (Resolve-Path dist/release/ModernDATCOM/ModernDATCOM.exe).Path
+$p = Start-Process $exe -ArgumentList "--native-smoke-report","build/packaged/smoke.json" -Wait -PassThru
+if ($p.ExitCode -ne 0) { throw "Packaged smoke test failed" }
+Remove-Item Env:QT_QPA_PLATFORM
+```
+
+ビルドには新しい出力フォルダを指定してください。利用者は配布フォルダ内の `ModernDATCOM.exe` を起動します。`_internal` を含む同じフォルダ一式が必要です。利用者側のPython・Fortranのインストールは不要です。
+
+## ソースの構成
+
+| 場所 | 内容 |
+| --- | --- |
+| `src/modern_datcom/gui/original_app.py` | GUIエントリーポイント |
+| `src/modern_datcom/native_backend.py` | 原版の起動、入力・出力・ログの保存 |
+| `src/modern_datcom/validation/` | 出力パーサー、Fortranビルド補助 |
+| `data/native_backend/` | 2機の教材、全入力項目カタログ、配布案内 |
+| `references/digital_datcom/` | ビルドに使う原版ソースと配布元の説明 |
+| `references/validation/` | Windows・Linux別の原版11例の入力と期待出力 |
+| `tests/` | 原版GUI、計算実行、結果表示・出力の回帰テスト |
+
+この公開ツリーの範囲はOriginal Digital DATCOMを使う現行版です。研究用の旧Pure Pythonアプリは別系統です。自作コード・UI・テストには[MIT License](LICENSE)が適用されます。原版・外部ライブラリ・データの出典は[第三者表示](THIRD_PARTY_NOTICES.md)、変更の検証手順は[開発ガイド](CONTRIBUTING.md)に記載しています。
+

@@ -1,0 +1,2406 @@
+{
+  "source": "references/digital_datcom/datcom.f",
+  "normalized_text_sha256": "aff490b4de4f5f76f1d0a86427f09e06a6f2cfb14dee90c566faa1d8eae17d4b",
+  "groups": {
+    "FLTCON": {
+      "routine": "XNAM1",
+      "source_line": 49632,
+      "fields": [
+        {
+          "name": "NMACH",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "MACH",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "NALPHA",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ALSCHD",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "RNNUB",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "HYPERS",
+          "count": 1,
+          "type": "logical"
+        },
+        {
+          "name": "STMACH",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TSMACH",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TR",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ALT",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "PINF",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "TINF",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "VINF",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "WT",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "GAMMA",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "NALT",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "LOOP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ALPHA",
+          "count": 20,
+          "type": "real"
+        }
+      ]
+    },
+    "VTSCHR": {
+      "routine": "XNAM10",
+      "source_line": 49684,
+      "fields": [
+        {
+          "name": "TOVC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "DELTAY",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XOVC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ALPHAI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLALPA",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CLMAX",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CAMBER",
+          "count": 1,
+          "type": "logical"
+        },
+        {
+          "name": "CM0",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XOVCO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CM0T",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "LERI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "LERO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TOVCO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CMO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CMOT",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TCEFF",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "KSHARP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLAM0",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLAMO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ARCL",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLMAXL",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "YCM",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLD",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XAC",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "TYPEIN",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "NPTS",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XCORD",
+          "count": 50,
+          "type": "real"
+        },
+        {
+          "name": "YUPPER",
+          "count": 50,
+          "type": "real"
+        },
+        {
+          "name": "YLOWER",
+          "count": 50,
+          "type": "real"
+        },
+        {
+          "name": "MEAN",
+          "count": 50,
+          "type": "real"
+        },
+        {
+          "name": "THICK",
+          "count": 50,
+          "type": "real"
+        },
+        {
+          "name": "ALPHAO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ALPHA0",
+          "count": 1,
+          "type": "real"
+        }
+      ]
+    },
+    "PROPWR": {
+      "routine": "XNAM11",
+      "source_line": 49756,
+      "fields": [
+        {
+          "name": "AIETLP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "NENGSP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "THSTCP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "PHALOC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "PHVLOC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "PRPRAD",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ENGFCT",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "BWAPR3",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "BWAPR6",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "BWAPR9",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "NOPBPE",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "BAPR75",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CROT",
+          "count": 1,
+          "type": "logical"
+        },
+        {
+          "name": "YP",
+          "count": 1,
+          "type": "real"
+        }
+      ]
+    },
+    "JETPWR": {
+      "routine": "XNAM12",
+      "source_line": 49792,
+      "fields": [
+        {
+          "name": "AIETLJ",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "NENGSJ",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "THSTCJ",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "JIALOC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "JEVLOC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "JEALOC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "JINLTA",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "JEANGL",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "JEVELO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "AMBTMP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "JESTMP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "JELLOC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "JETOTP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "AMBSTP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "JERAD",
+          "count": 1,
+          "type": "real"
+        }
+      ]
+    },
+    "LARWB": {
+      "routine": "XNAM13",
+      "source_line": 49832,
+      "fields": [
+        {
+          "name": "ZB",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SREF",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "DELTEP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SFRONT",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "AR",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "R3LEOB",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "DELTAL",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "L",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SWET",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "PERBAS",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SBASE",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "HB",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "BB",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "BLF",
+          "count": 1,
+          "type": "logical"
+        },
+        {
+          "name": "XCG",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "THETAD",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ROUNDN",
+          "count": 1,
+          "type": "logical"
+        },
+        {
+          "name": "SBS",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SBSLB",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XCENSB",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XCENW",
+          "count": 1,
+          "type": "real"
+        }
+      ]
+    },
+    "GRNDEF": {
+      "routine": "XNAM14",
+      "source_line": 49873,
+      "fields": [
+        {
+          "name": "NGH",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "GRDHT",
+          "count": 10,
+          "type": "real"
+        }
+      ]
+    },
+    "TVTPAN": {
+      "routine": "XNAM15",
+      "source_line": 49902,
+      "fields": [
+        {
+          "name": "BVP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "BV",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "BDV",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "BH",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SV",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "VPHITE",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "VLP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ZP",
+          "count": 1,
+          "type": "real"
+        }
+      ]
+    },
+    "SYMFLP": {
+      "routine": "XNAM16",
+      "source_line": 49933,
+      "fields": [
+        {
+          "name": "CHRDFI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CHRDFO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SPANFI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SPANFO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "NDELTA",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "PHETEP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "PHETE",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "FTYPE",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "NTYPE",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SCHA",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CB",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SCHD",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "DELTA",
+          "count": 9,
+          "type": "real"
+        },
+        {
+          "name": "CPRMEI",
+          "count": 9,
+          "type": "real"
+        },
+        {
+          "name": "CPRMEO",
+          "count": 9,
+          "type": "real"
+        },
+        {
+          "name": "SCLD",
+          "count": 9,
+          "type": "real"
+        },
+        {
+          "name": "SCMD",
+          "count": 9,
+          "type": "real"
+        },
+        {
+          "name": "CMU",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "DELJET",
+          "count": 9,
+          "type": "real"
+        },
+        {
+          "name": "JETFLP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "EFFJET",
+          "count": 9,
+          "type": "real"
+        },
+        {
+          "name": "CAPINB",
+          "count": 9,
+          "type": "real"
+        },
+        {
+          "name": "CAPOUT",
+          "count": 9,
+          "type": "real"
+        },
+        {
+          "name": "DOBDEF",
+          "count": 9,
+          "type": "real"
+        },
+        {
+          "name": "DOBCIN",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "DOBCOT",
+          "count": 1,
+          "type": "real"
+        }
+      ]
+    },
+    "ASYFLP": {
+      "routine": "XNAM17",
+      "source_line": 49987,
+      "fields": [
+        {
+          "name": "DELTAL",
+          "count": 9,
+          "type": "real"
+        },
+        {
+          "name": "DELTAR",
+          "count": 9,
+          "type": "real"
+        },
+        {
+          "name": "DELTAD",
+          "count": 9,
+          "type": "real"
+        },
+        {
+          "name": "DELTAS",
+          "count": 9,
+          "type": "real"
+        },
+        {
+          "name": "XSOC",
+          "count": 9,
+          "type": "real"
+        },
+        {
+          "name": "HSOC",
+          "count": 9,
+          "type": "real"
+        },
+        {
+          "name": "STYPE",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XSPRME",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "NDELTA",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CHRDFI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CHRDFO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SPANFI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SPANFO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "PHETE",
+          "count": 1,
+          "type": "real"
+        }
+      ]
+    },
+    "HYPEFF": {
+      "routine": "XNAM18",
+      "source_line": 50024,
+      "fields": [
+        {
+          "name": "ALITD",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XHL",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TWOTI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CF",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "LAMNR",
+          "count": 1,
+          "type": "logical"
+        },
+        {
+          "name": "HNDLTA",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "HDELTA",
+          "count": 10,
+          "type": "real"
+        }
+      ]
+    },
+    "TRNJET": {
+      "routine": "XNAM19",
+      "source_line": 50056,
+      "fields": [
+        {
+          "name": "TIME",
+          "count": 10,
+          "type": "real"
+        },
+        {
+          "name": "FC",
+          "count": 10,
+          "type": "real"
+        },
+        {
+          "name": "ALPHA",
+          "count": 10,
+          "type": "real"
+        },
+        {
+          "name": "LAMNRJ",
+          "count": 10,
+          "type": "logical"
+        },
+        {
+          "name": "NT",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ME",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ISP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SPAN",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "PHE",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "GP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "LFP",
+          "count": 1,
+          "type": "real"
+        }
+      ]
+    },
+    "OPTINS": {
+      "routine": "XNAM2",
+      "source_line": 50088,
+      "fields": [
+        {
+          "name": "SREF",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CBARR",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ROUGFC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "BLREF",
+          "count": 1,
+          "type": "real"
+        }
+      ]
+    },
+    "VFPLNF": {
+      "routine": "XNAM20",
+      "source_line": 50119,
+      "fields": [
+        {
+          "name": "CHRDTP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SSPNOP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SSPNE",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SSPN",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CHRDBP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CHRDR",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SAVSI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CHSTAT",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SWAFP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TWISTA",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SSPNDD",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "DHDADI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "DHDADO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TYPE",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SAVSO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SVWB",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "SVB",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "SVHB",
+          "count": 20,
+          "type": "real"
+        }
+      ]
+    },
+    "VFSCHR": {
+      "routine": "XNAM21",
+      "source_line": 50207,
+      "fields": [
+        {
+          "name": "TOVC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "DELTAY",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XOVC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ALPHAI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLALPA",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CLMAX",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CAMBER",
+          "count": 1,
+          "type": "logical"
+        },
+        {
+          "name": "CM0",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XOVCO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CM0T",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "LERI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "LERO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TOVCO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CMO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CMOT",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TCEFF",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "KSHARP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLAM0",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLAMO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ARCL",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLMAXL",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "YCM",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLD",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XAC",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "TYPEIN",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "NPTS",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XCORD",
+          "count": 50,
+          "type": "real"
+        },
+        {
+          "name": "YUPPER",
+          "count": 50,
+          "type": "real"
+        },
+        {
+          "name": "YLOWER",
+          "count": 50,
+          "type": "real"
+        },
+        {
+          "name": "MEAN",
+          "count": 50,
+          "type": "real"
+        },
+        {
+          "name": "THICK",
+          "count": 50,
+          "type": "real"
+        },
+        {
+          "name": "ALPHAO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ALPHA0",
+          "count": 1,
+          "type": "real"
+        }
+      ]
+    },
+    "CONTAB": {
+      "routine": "XNAM22",
+      "source_line": 50279,
+      "fields": [
+        {
+          "name": "TTYPE",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CFITC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CFOTC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CFITT",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CFOTT",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "BITC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "BOTC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "BITT",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "BOTT",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "B1",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "B2",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "B3",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "B4",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "D1",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "D2",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "D3",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "GCMAX",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "KS",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "RL",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "BGR",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "DELR",
+          "count": 1,
+          "type": "real"
+        }
+      ]
+    },
+    "EXPR": {
+      "routine": "XNAM23",
+      "source_line": 50317,
+      "fields": [
+        {
+          "name": "CDB",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CLB",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CMB",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CLAB",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CMAB",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CDW",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CLW",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CMW",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CLAW",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CMAW",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CDH",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CLH",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CMH",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CLAH",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CMAH",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CDWB",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CLWB",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CMWB",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CLAWB",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CMAWB",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "QOQINF",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "EPSLON",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "DEODA",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CDV",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ALPOW",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ALPLW",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ALPOH",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ALPLH",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ACLMW",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLMW",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ACLMH",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLMH",
+          "count": 1,
+          "type": "real"
+        }
+      ]
+    },
+    "BODY": {
+      "routine": "XNAM3",
+      "source_line": 50422,
+      "fields": [
+        {
+          "name": "NX",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "X",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "S",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "P",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "R",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "ZU",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "ZL",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "BNOSE",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "BTAIL",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "BLN",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "BLA",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "DS",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ITYPE",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "METHOD",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ELLIP",
+          "count": 1,
+          "type": "real"
+        }
+      ]
+    },
+    "WGPLNF": {
+      "routine": "XNAM4",
+      "source_line": 50472,
+      "fields": [
+        {
+          "name": "CHRDBP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CHRDR",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CHRDTP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CHSTAT",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SSPN",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SSPNE",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SSPNOP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SAVSI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SAVSO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SWAFP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TWISTA",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TYPE",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SSPNDD",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "DHDADI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "DHDADO",
+          "count": 1,
+          "type": "real"
+        }
+      ]
+    },
+    "WGSCHR": {
+      "routine": "XNAM5",
+      "source_line": 50530,
+      "fields": [
+        {
+          "name": "TOVC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "DELTAY",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XOVC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ALPHAI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLALPA",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CLMAX",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CAMBER",
+          "count": 1,
+          "type": "logical"
+        },
+        {
+          "name": "CM0",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XOVCO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CM0T",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "LERI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "LERO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TOVCO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CMO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CMOT",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TCEFF",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "KSHARP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLMAXL",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SLOPE",
+          "count": 6,
+          "type": "real"
+        },
+        {
+          "name": "CLAMO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLAM0",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ARCL",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XAC",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "DWASH",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "YCM",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLD",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TYPEIN",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "NPTS",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XCORD",
+          "count": 50,
+          "type": "real"
+        },
+        {
+          "name": "YUPPER",
+          "count": 50,
+          "type": "real"
+        },
+        {
+          "name": "YLOWER",
+          "count": 50,
+          "type": "real"
+        },
+        {
+          "name": "MEAN",
+          "count": 50,
+          "type": "real"
+        },
+        {
+          "name": "THICK",
+          "count": 50,
+          "type": "real"
+        },
+        {
+          "name": "ALPHAO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ALPHA0",
+          "count": 1,
+          "type": "real"
+        }
+      ]
+    },
+    "SYNTHS": {
+      "routine": "XNAM6",
+      "source_line": 50601,
+      "fields": [
+        {
+          "name": "XCG",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XW",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ZW",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ALIW",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ZCG",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XH",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ZH",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ALIH",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XV",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "VERTUP",
+          "count": 1,
+          "type": "logical"
+        },
+        {
+          "name": "HINAX",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XVF",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SCALE",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ZV",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ZVF",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "YV",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "YF",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "PHIV",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "PHIF",
+          "count": 1,
+          "type": "real"
+        }
+      ]
+    },
+    "HTPLNF": {
+      "routine": "XNAM7",
+      "source_line": 50643,
+      "fields": [
+        {
+          "name": "CHRDBP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CHRDR",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CHRDTP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CHSTAT",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SSPN",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SSPNE",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SSPNOP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SAVSI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SAVSO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SWAFP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TWISTA",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TYPE",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SSPNDD",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "DHDADI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "DHDADO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "RLPH",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "SHB",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "SEXT",
+          "count": 20,
+          "type": "real"
+        }
+      ]
+    },
+    "HTSCHR": {
+      "routine": "XNAM8",
+      "source_line": 50734,
+      "fields": [
+        {
+          "name": "TOVC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "DELTAY",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XOVC",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ALPHAI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLALPA",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CLMAX",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "CAMBER",
+          "count": 1,
+          "type": "logical"
+        },
+        {
+          "name": "CM0",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XOVCO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CM0T",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "LERI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "LERO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TOVCO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CMO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CMOT",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TCEFF",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "KSHARP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLAM0",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLAMO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ARCL",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLMAXL",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "YCM",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CLD",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XAC",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "TYPEIN",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "NPTS",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "XCORD",
+          "count": 50,
+          "type": "real"
+        },
+        {
+          "name": "YUPPER",
+          "count": 50,
+          "type": "real"
+        },
+        {
+          "name": "YLOWER",
+          "count": 50,
+          "type": "real"
+        },
+        {
+          "name": "MEAN",
+          "count": 50,
+          "type": "real"
+        },
+        {
+          "name": "THICK",
+          "count": 50,
+          "type": "real"
+        },
+        {
+          "name": "ALPHAO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "ALPHA0",
+          "count": 1,
+          "type": "real"
+        }
+      ]
+    },
+    "VTPLNF": {
+      "routine": "XNAM9",
+      "source_line": 50804,
+      "fields": [
+        {
+          "name": "CHRDTP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SSPNOP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SSPNE",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SSPN",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CHRDBP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CHRDR",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SAVSI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "CHSTAT",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SWAFP",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TWISTA",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SSPNDD",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "DHDADI",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "DHDADO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "TYPE",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SAVSO",
+          "count": 1,
+          "type": "real"
+        },
+        {
+          "name": "SVWB",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "SVB",
+          "count": 20,
+          "type": "real"
+        },
+        {
+          "name": "SVHB",
+          "count": 20,
+          "type": "real"
+        }
+      ]
+    }
+  },
+  "dump_identifiers": [
+    "B",
+    "A",
+    "BD",
+    "AVF",
+    "FACT",
+    "WBT",
+    "BHT",
+    "AVT",
+    "AHT",
+    "C",
+    "D",
+    "WB",
+    "CHT",
+    "DHT",
+    "DYNH",
+    "DVT",
+    "GR",
+    "LB",
+    "PW",
+    "STB",
+    "SBD",
+    "SLG",
+    "SWB",
+    "STP",
+    "DWA",
+    "STG",
+    "SLA",
+    "TRA",
+    "XPD",
+    "DVF",
+    "FLP",
+    "FHG",
+    "FCM",
+    "TCD",
+    "FLA",
+    "TRM",
+    "SPR",
+    "TRN",
+    "TRM2",
+    "HYP",
+    "DYN",
+    "JET",
+    "HB",
+    "SHB",
+    "TRAH",
+    "STBH",
+    "SEC",
+    "SLAH",
+    "INPT",
+    "FLC",
+    "OPTN",
+    "SYNA",
+    "BDIN",
+    "WGIN",
+    "VTIN",
+    "TVT",
+    "VFIN",
+    "HTIN",
+    "PWIN",
+    "LBIN",
+    "F",
+    "IOM",
+    "BODY",
+    "WING",
+    "HT",
+    "VT",
+    "VF",
+    "BW",
+    "BH",
+    "BV",
+    "BWH",
+    "BWV",
+    "BWHV",
+    "POWR",
+    "DWSH"
+  ],
+  "control_routines": [
+    "CCARD",
+    "INPUTC"
+  ],
+  "file_sha256": "03eb47b94bdcb3aa0865b34fd496c67d4b65bec4ee6e4635ae3cb2c3de8d1a88"
+}

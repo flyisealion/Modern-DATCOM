@@ -1,0 +1,117 @@
+{
+  "provenance": {
+    "atmos": {
+      "path": "references/digital_datcom/datcom.f",
+      "source_sha256": "03eb47b94bdcb3aa0865b34fd496c67d4b65bec4ee6e4635ae3cb2c3de8d1a88",
+      "evidence_status": "source_and_volume_ii_reviewed",
+      "document": "Original Digital DATCOM / ATMOS",
+      "fortran_routine": "ATMOS",
+      "source_line": 621
+    },
+    "main": {
+      "path": "references/digital_datcom/datcom.f",
+      "source_sha256": "03eb47b94bdcb3aa0865b34fd496c67d4b65bec4ee6e4635ae3cb2c3de8d1a88",
+      "evidence_status": "source_and_volume_ii_reviewed",
+      "document": "Original Digital DATCOM main program",
+      "fortran_routine": "Datcom",
+      "source_line": 6997
+    },
+    "v2": {
+      "document": "Digital DATCOM Volume II",
+      "section": "4.10 Standard Atmosphere Model",
+      "page": "105-106",
+      "pdf_page": 112,
+      "path": "references/primary/AFFDL-TR-79-3032_Vol2_Implementation_ADA086558.pdf.pdf",
+      "evidence_status": "visually_reviewed"
+    }
+  },
+  "source_lines": "651-674",
+  "model": "U.S. Standard Atmosphere 1962",
+  "axes": {
+    "HG": "geopotential ft",
+    "TM": "Rankine",
+    "PM": "lbf/ft^2"
+  },
+  "constants": {
+    "G0": 32.1740484,
+    "WM0": 28.9644,
+    "R0": 20890855.0,
+    "GMRS": 0.018743418,
+    "ATMOS_SOUND": 49.022164,
+    "FLIGHT_SOUND": 49.01685,
+    "RE_COEFFICIENT": 1252700.0,
+    "RE_TEMPERATURE": 198.6
+  },
+  "arrays": {
+    "HG": [
+      -16404.0,
+      0.0,
+      36089.0,
+      65617.0,
+      104987.0,
+      154199.0,
+      170604.0,
+      200131.0,
+      250186.0,
+      291160.0
+    ],
+    "TM": [
+      577.17,
+      518.67,
+      389.97,
+      389.97,
+      411.57,
+      487.17,
+      487.17,
+      454.77,
+      325.17,
+      325.17,
+      379.17,
+      469.17,
+      649.17,
+      1729.17,
+      1999.17,
+      2179.17,
+      2431.17,
+      2791.17,
+      3295.17,
+      3889.17,
+      4357.17,
+      4663.17,
+      4861.17
+    ],
+    "PM": [
+      3711.0839,
+      2116.2165,
+      472.67563,
+      114.34314,
+      18.128355,
+      2.3162178,
+      1.2321972,
+      0.38030279,
+      0.021671352,
+      0.0034313478,
+      0.00062773411,
+      0.00015349091,
+      5.2624212e-05,
+      1.0561806e-05,
+      7.7083076e-06,
+      5.8267151e-06,
+      3.5159854e-06,
+      1.4520255e-06,
+      3.9290563e-07,
+      8.4030242e-08,
+      2.2835256e-08,
+      7.1875452e-09
+    ]
+  },
+  "interpolation": "Source layerwise lapse; hydrostatic pressure formula; first upper HG>=H",
+  "extrapolation": "NONE: limited production 0..30000 geometric metres; upper/molecular-weight branch not implemented",
+  "figure_table": "ATMOS DATA, no digitized figure",
+  "constant_lines": {
+    "ATMOS_SOUND": 735,
+    "FLIGHT_SOUND": 6997,
+    "RE_COEFFICIENT": 6999,
+    "RE_TEMPERATURE": 7000
+  }
+}
