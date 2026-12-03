@@ -2,7 +2,17 @@
 
 Windowsで航空機の形状・飛行条件を入力し、Original Digital DATCOMを実行する日本語GUIです。3D形状と正投影三面図で入力を確認し、機体全体・部品ごとの空力係数、微係数、原文行を比較できます。結果はExcel、CSV、JSON、原文で保存できます。
 
-## Windowsでソースから起動する
+## Windows版のダウンロードと起動（初めての方）
+
+Windowsの64ビット（x64）版向けです。GitHubへの登録や、Pythonなどの追加インストールは不要です。
+
+1. **[Windows版をダウンロード（ZIP）](https://github.com/flyisealion/Modern-DATCOM/releases/latest/download/ModernDATCOM-Windows-x64.zip)** をクリックします。
+2. エクスプローラーで「ダウンロード」フォルダーを開きます。`ModernDATCOM-Windows-x64.zip` を右クリックし、**「すべて展開」→「展開」** を選びます。
+3. 展開先のフォルダーにある **`ModernDATCOM.exe`** をダブルクリックします。アプリの「はじめに」画面が開けば起動成功です。
+
+次回も同じ場所の `ModernDATCOM.exe` から起動できます。保存場所を変えるときは、`_internal` を含むフォルダーごと移動してください。
+
+## 開発者向け：Windowsでソースから起動する
 
 検証対象はWindows x64、CPython 3.11 x64、MSYS2 UCRT64版GNU Fortranです。以下はリポジトリの最上位で実行するPowerShellコマンドです。ビルドツールは [MSYS2](https://www.msys2.org/) のUCRT64シェルで `pacman -S --needed mingw-w64-ucrt-x86_64-gcc-fortran mingw-w64-ucrt-x86_64-binutils` で導入できます。
 
