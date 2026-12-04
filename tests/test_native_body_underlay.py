@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 from PySide6.QtCore import QPoint, QPointF, Qt
-from PySide6.QtGui import QColor, QImage, QWheelEvent
+from PySide6.QtGui import QColor, QImage, QPainter, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -158,3 +158,85 @@ class UnderlayTest(unittest.TestCase):
         canvas.remove_image('front')
         self.assertEqual(set(canvas.images),{'top','left'})
         self.assertFalse(canvas.grab().isNull())
+
+    def test_overlay_rotation_scale_and_order_in_rendered_view(self):
+        with tempfile.TemporaryDirectory() as temp:
+            window = OriginalWorkbench(ROOT, archive_root=Path(temp))
+            self.addCleanup(window.close)
+            deck = b'DIM M\n $BODY NX=3,X=0,2,4,R=0,1,0,ELLIP=.5$\nNEXT CASE\n'
+            window.load_bytes(deck)
+            inspector = window.inspector
+            inspector.shape.show()
+            inspector.shape_mode.setCurrentIndex(1)
+            self.app.processEvents()
+            canvas, dialog = inspector.canvas, inspector.image_settings
+            dialog.view.setCurrentIndex(dialog.view.findData("left"))
+            self.assertFalse(dialog.enlarge.isEnabled())
+            image = QImage(120, 30, QImage.Format.Format_RGB32)
+            image.fill(QColor("red"))
+            painter = QPainter(image)
+            painter.fillRect(60, 0, 60, 30, QColor("blue"))
+            painter.end()
+            path = Path(temp)/"drawing.png"
+            self.assertTrue(image.save(str(path)))
+            for view in ("top", "left"):
+                canvas.set_image(view, image, str(path))
+            top_width = canvas.images["top"].width
+            for key, val in dict(horizontal=2, vertical=0, width=2, opacity=100).items():
+                dialog.controls[key].setValue(val)
+            layer = canvas.images["left"]
+            initial_center = (layer.horizontal,layer.vertical)
+            rect, datum, scale = canvas.plot_frames()["left"]
+            center = datum + QPointF(2, 0)*scale
+            original_view = (canvas.zoom, QPointF(canvas.pan))
+            def pixel(dx,dy):
+                point = (center + QPointF(dx,dy)*scale).toPoint()
+                self.assertTrue(rect.contains(point))
+                return canvas.grab().toImage().pixelColor(point)
+            self.assertNotEqual(pixel(.3,0), QColor("blue"))
+            dialog.order.setCurrentIndex(dialog.order.findData(True))
+            self.assertEqual(pixel(.3,0), QColor("blue"))
+            self.assertNotEqual(pixel(1.12,0), QColor("blue"))
+            dialog.enlarge.click()
+            self.assertEqual(pixel(1.12,0), QColor("blue"))
+            dialog.shrink.click()
+            self.assertEqual(layer.width, 2)
+            for angle in (37.125, -37.125):
+                dialog.controls["angle_deg"].setValue(angle)
+                rad = math.radians(angle)
+                self.assertEqual(pixel(.8*math.cos(rad),.8*math.sin(rad)), QColor("blue"))
+                self.assertEqual(pixel(-.8*math.cos(rad),-.8*math.sin(rad)), QColor("red"))
+                self.assertNotEqual(pixel(.8,0), QColor("blue"))
+            self.assertEqual((layer.horizontal,layer.vertical), initial_center)
+            self.assertEqual(original_view, (canvas.zoom,canvas.pan))
+            self.assertEqual((canvas.images["top"].in_front,canvas.images["top"].angle_deg,
+                              canvas.images["top"].width),(False,0,top_width))
+            settings = Path(temp)/"views.json"
+            save_settings(settings, canvas.images)
+            restored = load_settings(settings)
+            self.assertEqual((restored["left"].in_front,restored["left"].angle_deg,
+                              restored["left"].width), (True,-37.125,2))
+            dialog.view.setCurrentIndex(dialog.view.findData("top"))
+            self.assertFalse(dialog.order.currentData())
+            self.assertEqual(dialog.controls["angle_deg"].value(),0)
+            self.assertEqual(window.input_bytes(),deck)
+
+    def test_legacy_and_invalid_layer_settings(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            img = QImage(2,2,QImage.Format.Format_RGB32)
+            img.fill(QColor("red"))
+            self.assertTrue(img.save(str(folder/"ref.png")))
+            data = dict(file="ref.png",horizontal=1,vertical=-2,width=3,opacity=.6)
+            path = folder/"views.json"
+            def write(version, **extra):
+                path.write_text(json.dumps({"format":"datcom-underlay/"+version,
+                    "views":{"top":{**data,**extra}}}),encoding="utf8")
+            write("1")
+            layer = load_settings(path)["top"]
+            self.assertEqual((layer.in_front,layer.angle_deg,layer.width),(False,0,3))
+            for front,angle in ((1,0),("false",0),(True,float("nan")),(True,361),(False,True)):
+                with self.subTest(front=front,angle=angle):
+                    write("2",in_front=front,angle_deg=angle)
+                    with self.assertRaises(ValueError):
+                        load_settings(path)

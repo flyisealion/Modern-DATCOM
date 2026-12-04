@@ -21,9 +21,12 @@ class ProjectionImage:
     vertical: float         # Screen-up positive.
     width: float            # Width in metres, preserving image aspect ratio.
     opacity: float = .55
+    in_front: bool = False
+    angle_deg: float = 0.0  # Clockwise in this view, around the image centre.
 
 
 AXES = {"top": ("+Y", "−X"), "front": ("−Y", "+Z"), "left": ("+X", "+Z")}
+MIN_WIDTH, MAX_WIDTH = 1e-6, 1e8  # metres, also used by the width editor
 
 
 def read_image(path):
@@ -43,14 +46,16 @@ def save_settings(path, layers):
         except ValueError:  # Different Windows drives.
             filename = layer.filename
         items[view] = dict(file=filename, horizontal=layer.horizontal, vertical=layer.vertical,
-                           width=layer.width, opacity=layer.opacity)
-    path.write_text(json.dumps({"format":"datcom-underlay/1","views":items},
+                           width=layer.width, opacity=layer.opacity, in_front=layer.in_front,
+                           angle_deg=layer.angle_deg)
+    path.write_text(json.dumps({"format":"datcom-underlay/2","views":items},
                                ensure_ascii=False,indent=2),encoding="utf8")
 
 
 def load_settings(path):
     doc = json.loads(path.read_text(encoding="utf8"))
-    if not isinstance(doc,dict) or doc.get("format") != "datcom-underlay/1" or not isinstance(doc.get("views"),dict):
+    if (not isinstance(doc,dict) or doc.get("format") not in ("datcom-underlay/1","datcom-underlay/2")
+            or not isinstance(doc.get("views"),dict)):
         raise ValueError("Modern DATCOM の下絵設定を選択してください。")
     layers = {}
     for view,item in doc["views"].items():
@@ -58,12 +63,18 @@ def load_settings(path):
             raise ValueError("下絵の投影面または画像ファイルを確認してください。")
         values = [item.get(k) for k in ("horizontal","vertical","width","opacity")]
         if (not all(type(v) in (int,float) and math.isfinite(v) and abs(v)<=1e8 for v in values)
-                or values[2]<.000001 or not 0<=values[3]<=1):
+                or values[2]<MIN_WIDTH or not 0<=values[3]<=1):
             raise ValueError("下絵の位置、画像全幅、不透明度を確認してください。")
+        in_front = False if doc["format"] == "datcom-underlay/1" else item.get("in_front")
+        if type(in_front) is not bool:
+            raise ValueError("下絵の重なり順を確認してください。")
+        angle = 0.0 if doc["format"] == "datcom-underlay/1" else item.get("angle_deg")
+        if type(angle) not in (int, float) or not -360 <= angle <= 360:
+            raise ValueError("下絵の回転角は −360° から +360° の範囲で指定してください。")
         image_path = path.parent/item["file"]
         if image_path.drive.startswith("\\\\"):
             raise ValueError("画像をローカルドライブに置いてください。")
-        layers[view] = ProjectionImage(read_image(image_path),str(image_path.resolve()),*values)
+        layers[view] = ProjectionImage(read_image(image_path),str(image_path.resolve()),*values,in_front,angle)
     return layers
 
 
@@ -91,16 +102,29 @@ class ProjectionImageDialog(QDialog):
         self.controls = {}
         for key, label, low, high, suffix in (
             ('horizontal','画像中心・横',-1e8,1e8,' m'), ('vertical','画像中心・縦',-1e8,1e8,' m'),
-            ('width','画像全幅',.000001,1e8,' m'), ('opacity','不透明度',0,100,' %')):
+            ('width','画像全幅',MIN_WIDTH,MAX_WIDTH,' m'), ('angle_deg','回転角（時計回り＋）',-360,360,' °'),
+            ('opacity','不透明度',0,100,' %')):
             box = QDoubleSpinBox()
-            box.setDecimals(0 if key == 'opacity' else 6)
+            box.setDecimals({'opacity': 0, 'angle_deg': 3}.get(key, 6))
             box.setRange(low, high)
-            box.setSingleStep(5 if key == 'opacity' else .1)
+            box.setSingleStep({'opacity': 5, 'angle_deg': 1}.get(key, .1))
             box.setSuffix(suffix)
             box.setKeyboardTracking(False)
             self.controls[key] = box
             self.form.addRow(label, box)
             box.valueChanged.connect(lambda value,k=key: self.change(k,value))
+        scale_row = QHBoxLayout()
+        self.shrink = QPushButton("縮小 ×0.8")
+        self.enlarge = QPushButton("拡大 ×1.25")
+        for button, factor in ((self.shrink, .8), (self.enlarge, 1.25)):
+            scale_row.addWidget(button)
+            button.clicked.connect(lambda checked=False, f=factor: canvas.scale_image(self.view.currentData(), f))
+        self.form.addRow("下絵の大きさ", scale_row)
+        self.order = QComboBox()
+        self.order.addItem("モデルの背面", False)
+        self.order.addItem("モデルの前面", True)
+        self.form.addRow("下絵の重なり順", self.order)
+        self.order.currentIndexChanged.connect(lambda: self.change("in_front", self.order.currentData()))
         help_text = QLabel("位置は機体の共通原点からの距離です。画像全幅に実寸を入れると縮尺が合います。\n"
                            "図の上で Shift＋ドラッグすると下絵が移動し、Shift＋ホイールで倍率を調整できます。")
         help_text.setWordWrap(True)
@@ -149,6 +173,11 @@ class ProjectionImageDialog(QDialog):
         layer = self.canvas.images.get(view)
         self.filename.setText(Path(layer.filename).name if layer else "下絵は未設定です")
         self.remove.setEnabled(layer is not None)
+        self.shrink.setEnabled(layer is not None and layer.width > MIN_WIDTH)
+        self.enlarge.setEnabled(layer is not None and layer.width < MAX_WIDTH)
+        self.order.setEnabled(layer is not None)
+        with QSignalBlocker(self.order):
+            self.order.setCurrentIndex(1 if layer and layer.in_front else 0)
         for key, axis in zip(('horizontal','vertical'), AXES[view]):
             self.form.labelForField(self.controls[key]).setText(f"画像中心 {axis} 方向")
         for key, box in self.controls.items():
@@ -161,4 +190,5 @@ class ProjectionImageDialog(QDialog):
         layer = self.canvas.images.get(self.view.currentData())
         if layer:
             setattr(layer,key,value / 100 if key=='opacity' else value)
+            self.canvas.images_changed.emit()
             self.canvas.update()

@@ -129,6 +129,7 @@ class DeckInspector(QWidget):
         self.canvas = AircraftThreeView(self.model_canvas)
         self.image_settings = ProjectionImageDialog(self.canvas, self.shape)
         self.image_button = QPushButton("下絵を設定…")
+        self.image_button.setToolTip("各図の画像の位置、大きさ、回転角、前面・背面を設定します。")
         self.image_button.clicked.connect(self.image_settings.show)
         bar.insertWidget(2, self.image_button)
         self.canvas.open_view.connect(self.open_projection)
@@ -349,8 +350,8 @@ class DeckInspector(QWidget):
         self.shape_case.setText(case.title+"\n"+self.conditions.text()+detail)
 
     def switch_view(self, index):
-        self.image_button.setVisible(index==1)
         if index==0:
+            self.image_button.hide()
             self.image_settings.hide()
         self.view_picker.setVisible(index==0)
         self.dimension.setVisible(index==0)
@@ -358,8 +359,9 @@ class DeckInspector(QWidget):
         self.shape_views.setCurrentIndex(index)
         self.drag_mode.setVisible(index==0)
         if index:
+            self.image_button.show()
             self.model_canvas.cancel_move()
-            self.shape_hint.setText("ドラッグで移動、ホイールで拡縮。Shiftで下絵を調整。図をダブルクリックで単独表示。 "+self.profile_status)
+            self.shape_hint.setText("下絵の拡縮・回転・重なり順は「下絵を設定…」から。ドラッグとホイールで図全体を操作。ダブルクリックで単独表示。 "+self.profile_status)
         else:
             hint=("クリックで部品を選択、左ドラッグで回転、ホイールで拡大・縮小。"
                   if self.drag_mode.currentData()=="rotate" else

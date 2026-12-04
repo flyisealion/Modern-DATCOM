@@ -395,6 +395,15 @@ def smoke_native(app, window, path, fixture_root):
         before = canvas.grab().toImage()
         canvas.set_image('left',read_image(image_path),str(image_path))
         checks['three_view_underlay'] = canvas.grab().toImage()!=before and window.input_bytes()==deck
+        controls = inspector.image_settings
+        controls.view.setCurrentIndex(controls.view.findData("left"))
+        layer = canvas.images["left"]
+        starting_width = layer.width
+        controls.enlarge.click()
+        controls.controls["angle_deg"].setValue(32.75)
+        controls.order.setCurrentIndex(1)
+        checks['three_view_image_transform'] = (layer.width == starting_width*1.25
+              and layer.angle_deg == 32.75 and layer.in_front and window.input_bytes()==deck)
         canvas.grab().save(str(path.with_name('asymmetric-body-underlay.png')))
         result=dict(passed=all(checks.values()),checks=checks,snapshot=dict(backend='original-digital-datcom',
             engine_sha256=engine.sha256,source_sha256=engine.source_sha256,runtime_files=dict(engine.runtime_files),cases=snapshots),

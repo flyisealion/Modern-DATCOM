@@ -6,7 +6,7 @@ from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
 from .shape_3d import VIEW_BASIS, VIEW_NAMES
-from .projection_images import ProjectionImage
+from .projection_images import MAX_WIDTH, MIN_WIDTH, ProjectionImage
 
 
 class AircraftThreeView(QWidget):
@@ -82,9 +82,29 @@ class AircraftThreeView(QWidget):
         self.images_changed.emit()
         self.update()
 
+    def scale_image(self, view, factor):
+        layer = self.images.get(view)
+        if layer is not None:
+            layer.width = max(MIN_WIDTH, min(MAX_WIDTH, layer.width * factor))
+            self.images_changed.emit()
+            self.update()
+
     def image_at(self, pos):
         return next((v for v,(rect,_,_) in self.plot_frames().items()
                      if rect.contains(pos) and v in self.images), None)
+
+    @staticmethod
+    def draw_image(painter, layer, datum, scale):
+        center = datum + QPointF(layer.horizontal,-layer.vertical)*scale
+        w = layer.width*scale
+        h = w*layer.image.height()/layer.image.width()
+        painter.save()
+        painter.setOpacity(layer.opacity)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        painter.translate(center)
+        painter.rotate(layer.angle_deg)
+        painter.drawImage(QRectF(-w/2,-h/2,w,h), layer.image)
+        painter.restore()
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -108,18 +128,13 @@ class AircraftThreeView(QWidget):
                 painter.save()
                 painter.setClipRect(plot)
                 layer = self.images.get(view)
-                if layer:
-                    center = datum + QPointF(layer.horizontal,-layer.vertical)*scale
-                    w = layer.width*scale
-                    h = w*layer.image.height()/layer.image.width()
-                    painter.save()
-                    painter.setOpacity(layer.opacity)
-                    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-                    painter.drawImage(QRectF(center.x()-w/2,center.y()-h/2,w,h),layer.image)
-                    painter.restore()
+                if layer and not layer.in_front:
+                    self.draw_image(painter, layer, datum, scale)
                 if self.scene.faces:
                     cx,cy = (sum(a*b for a,b in zip(axis,self.scene.center)) for axis in basis[:2])
                     self.scene.draw_projection(painter,basis,datum+QPointF(cx,-cy)*scale,scale)
+                if layer and layer.in_front:
+                    self.draw_image(painter, layer, datum, scale)
                 painter.restore()
             # One metric scale applies to all three projections.
             length = min(60.,panels["top"].width()/4)/scale if scale > 0 else 0.
@@ -180,10 +195,9 @@ class AircraftThreeView(QWidget):
         if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
             view = self.image_at(event.position())
             if view:
-                layer = self.images[view]
-                layer.width = min(1e8, max(.000001, layer.width * 1.18**(event.angleDelta().y()/120)))
-                self.images_changed.emit()
-                self.update()
+                delta = event.angleDelta().y() or event.pixelDelta().y()
+                if delta:
+                    self.scale_image(view, 1.18**(delta/120))
             event.accept()
             return
         self.zoom = max(.25, min(8., self.zoom * 1.18**(event.angleDelta().y()/120)))
