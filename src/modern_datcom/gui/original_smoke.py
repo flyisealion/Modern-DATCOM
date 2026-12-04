@@ -378,6 +378,24 @@ def smoke_native(app, window, path, fixture_root):
         window.start_run()
         checks['precheck_blocks_and_routes']=window.lifecycle.state=='INPUT_INVALID' and window.precheck.findings[0].target=='body'
         window.precheck.close()
+        # Exercise the displayed model and image loader in the installed Qt runtime.
+        from PySide6.QtGui import QImage, QColor
+        from .projection_images import read_image
+        deck = b'DIM M\n $BODY NX=3,X=0,2,4,R=0,1,.2,ZU=.4,1.6,.9,ZL=.4,-.4,.5$\nNEXT CASE\n'
+        window.load_bytes(deck)
+        inspector.shape_mode.setCurrentIndex(1)
+        canvas = inspector.canvas
+        rings = [p.points for p in canvas.model.paths if p.role=='station_ring']
+        checks['asymmetric_body_envelope'] = (len(rings)==3 and abs(min(p[2] for p in rings[1])+.4)<1e-12
+                                               and max(p[2] for p in rings[1])==1.6)
+        image = QImage(160,80,QImage.Format.Format_RGB32)
+        image.fill(QColor('#a1cce0'))
+        image_path = path.with_name('underlay-source.png')
+        assert image.save(str(image_path))
+        before = canvas.grab().toImage()
+        canvas.set_image('left',read_image(image_path),str(image_path))
+        checks['three_view_underlay'] = canvas.grab().toImage()!=before and window.input_bytes()==deck
+        canvas.grab().save(str(path.with_name('asymmetric-body-underlay.png')))
         result=dict(passed=all(checks.values()),checks=checks,snapshot=dict(backend='original-digital-datcom',
             engine_sha256=engine.sha256,source_sha256=engine.source_sha256,runtime_files=dict(engine.runtime_files),cases=snapshots),
             build=window.build_info,subagents_used=False)

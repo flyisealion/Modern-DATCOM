@@ -65,6 +65,52 @@ class MissingGeometry(ValueError):pass
 class UnsupportedGeometry(ValueError):pass
 
 
+def body_contours(body, mode):
+    """Return station X, physical half-width and lower/upper Z in input units."""
+    if 'nx' not in body:
+        legacy = RawBodyGeometry(**{k:body.get(k) for k in ('x','r','s','p','method','ellip')})
+        if legacy.mode != mode:
+            raise ValueError('胴体の入力方式とraw列が一致しません')
+        widths, _, _ = resolved_body_arrays(legacy)
+        return legacy.x, widths, [-w for w in widths], widths
+
+    count = body['nx']
+    ratio = body['ellip']
+    if count not in range(2, 21) or not math.isfinite(ratio) or ratio <= 0:
+        raise ValueError('NX は2～20、ELLIP は正の有限値を指定してください')
+    for key in ('x','r','s','p','zu','zl'):
+        vals = body.get(key)
+        if vals is None:
+            continue
+        if len(vals) != count or any(v is None or not math.isfinite(v) for v in vals):
+            raise MissingGeometry(f'{key.upper()} は NX 個の有限な値が必要です')
+        if key in ('r','s','p') and min(vals) < 0:
+            raise ValueError(key.upper()+' は0以上を指定してください')
+    xs = body['x']
+    if any(x1 >= x2 for x1,x2 in zip(xs, xs[1:])):
+        raise ValueError('胴体の X は昇順に入力してください')
+    lo, hi = body.get('zl'), body.get('zu')
+    if (lo is None) != (hi is None):
+        raise MissingGeometry('上面 ZU と下面 ZL を両方入力してください')
+    if lo is not None and any(a > b for a,b in zip(lo,hi)):
+        raise ValueError('各断面で上面 ZU ≧ 下面 ZL が必要です')
+    widths = body.get('r')
+    if widths is None:
+        if lo is None:
+            widths = [math.sqrt(area / math.pi / ratio) for area in body['s']]
+        else:
+            widths = []
+            for area, bottom, top in zip(body['s'], lo, hi):
+                half_height = (top - bottom) / 2
+                if half_height == 0 and area > 0:
+                    raise ValueError('高さ0の断面に正の面積 S は指定できません')
+                widths.append(area / math.pi / half_height if half_height else 0.)
+    if hi is None:
+        hi = [w * ratio for w in widths]
+        lo = [-h for h in hi]
+    return xs, widths, lo, hi
+
+
 def build_aircraft_preview(raw, *, errors=None, body_mode=None, draft_id='', revision=0):
     """Draw each independently complete component, even with missing air data.
 
@@ -87,7 +133,7 @@ def build_aircraft_preview(raw, *, errors=None, body_mode=None, draft_id='', rev
         state='INCOMPLETE' if isinstance(exc,MissingGeometry) else 'UNSUPPORTED' if isinstance(exc,UnsupportedGeometry) else 'INVALID'
         components.append(PreviewComponent(key,label,state,(str(exc),),input_fields=tuple(fields)))
 
-    fields=('body.x','body.r','body.s','body.p','body.method','body.ellip','length_unit')
+    fields=('body.x','body.r','body.s','body.p','body.zu','body.zl','body.method','body.ellip','length_unit')
     try:
         factor=scale();braw=raw.get('body') or {}
         for key in fields:
@@ -98,23 +144,25 @@ def build_aircraft_preview(raw, *, errors=None, body_mode=None, draft_id='', rev
         selected={'R_ONLY':('r',),'S_ONLY':('s',),'R_S_P_EXPLICIT':('r','s','p')}[body_mode]
         for key in ('x',*selected):
             if braw.get(key) is None or any(v is None for v in braw[key]):raise MissingGeometry('body.'+key+' の全断面を入力してください')
-        b=RawBodyGeometry(**{k:braw.get(k) for k in ('x','r','s','p','method','ellip')})
-        if b.mode!=body_mode:raise ValueError('胴体の入力方式とraw列が一致しません')
-        radii,areas,perimeters=resolved_body_arrays(b)
-        x=tuple(v*factor for v in b.x);r=tuple(v*factor for v in radii)
-        if not all(math.isfinite(v) for v in (*x,*r,x[-1]-x[0],2*max(r))):raise ValueError('胴体描画寸法が有限範囲を超えています')
+        x,r,lower,upper = [tuple(v*factor for v in col) for col in body_contours(braw,body_mode)]
+        if not all(math.isfinite(v) for v in (*x,*r,*lower,*upper,x[-1]-x[0],2*max(r),max(upper)-min(lower))):
+            raise ValueError('胴体描画寸法が有限範囲を超えています')
         # Straight station-to-station outlines, no aerodynamic resampling/spline.
-        paths.append(PreviewPath('body','top_outline',tuple((a,z,0.) for a,z in zip(x,r))+tuple((a,-z,0.) for a,z in reversed(tuple(zip(x,r)))),True))
-        paths.append(PreviewPath('body','side_outline',tuple((a,0.,z) for a,z in zip(x,r))+tuple((a,0.,-z) for a,z in reversed(tuple(zip(x,r)))),True))
-        for a,z in zip(x,r):
-            ring=tuple((a,z*math.cos(2*math.pi*j/64),z*math.sin(2*math.pi*j/64)) for j in range(64))
+        centers = [low/2+high/2 for low, high in zip(lower,upper)]
+        edge = tuple(zip(x,r,centers))
+        paths.append(PreviewPath('body','top_outline',edge+tuple((a,-w,c) for a,w,c in reversed(edge)),True))
+        paths.append(PreviewPath('body','side_outline',tuple((a,0.,z) for a,z in zip(x,upper))+tuple((a,0.,z) for a,z in zip(reversed(x),reversed(lower))),True))
+        for a,w,low,high,c in zip(x,r,lower,upper,centers):
+            h = (high-low)/2
+            ring=tuple((a,w*math.cos(2*math.pi*j/64),c+h*math.sin(2*math.pi*j/64)) for j in range(64))
             paths.append(PreviewPath('body','station_ring',ring,True))
-            paths.append(PreviewPath('body','station_top',((a,-z,0.),(a,z,0.)),dashed=True))
-            paths.append(PreviewPath('body','station_side',((a,0.,-z),(a,0.,z)),dashed=True))
-        notes=['軸対称の断面中心線を共通Z=0に表示。各stationを直線で結ぶ簡易輪郭です。']
-        notes.append('S_ONLY: 既存INPUTB resolverの円相当半径を表示します。' if b.mode=='S_ONLY' else '入力Rを輪郭に使用。独立入力のS/Pを使ってRを修正しません。')
+            paths.append(PreviewPath('body','station_top',((a,-w,c),(a,w,c)),dashed=True))
+            paths.append(PreviewPath('body','station_side',((a,0.,low),(a,0.,high)),dashed=True))
+        notes=['各断面を楕円で近似し、断面間を直線で接続します。']
+        if braw.get('zu') is not None: notes.append('上端・下端は ZU/ZL の入力座標です。')
+        if body_mode=='R_S_P_EXPLICIT': notes.append('輪郭幅には R を使用します。面積・周長だけでは断面輪郭は一意に決まりません。')
         components.append(PreviewComponent('body','胴体','DRAWN',(),tuple(notes),
-            (('胴体長',x[-1]-x[0],'m'),('最大直径（輪郭）',2*max(r),'m'),('断面数',len(x),'stations')),fields))
+            (('胴体長',x[-1]-x[0],'m'),('最大幅（輪郭）',2*max(r),'m'),('最大断面高さ',max(b-a for a,b in zip(lower,upper)),'m'),('断面数',len(x),'stations')),fields))
     except (ValueError,TypeError,OverflowError,ZeroDivisionError) as exc:failed('body','胴体',exc,fields)
 
     for key,label,prefix,xkey,zkey,ikey,kind in (

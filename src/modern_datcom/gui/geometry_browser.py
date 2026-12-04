@@ -42,7 +42,7 @@ class BodyStations(QDialog):
             n = max(2, min(20,max(map(len,vectors.values()))))
         self.grid = QTableWidget(n,len(self.keys))
         color_editor(self.grid,InputKind.COMPONENT)
-        names = {"X":"前後位置","R":"半径","S":"面積","P":"周長","ZU":"上面高さ","ZL":"下面高さ"}
+        names = {"X":"前後位置","R":"半幅（円は半径）","S":"面積","P":"周長","ZU":"上面高さ","ZL":"下面高さ"}
         unit = case.unit if case else "ft"
         self.scales={k:units(CATALOG["BODY"][k][0],unit,length,None) for k in self.keys}
         self.grid.setHorizontalHeaderLabels([f"{names[k]} {k} [{self.scales[k][1]}]" for k in self.keys])

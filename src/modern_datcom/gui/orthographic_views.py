@@ -6,14 +6,18 @@ from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
 from .shape_3d import VIEW_BASIS, VIEW_NAMES
+from .projection_images import ProjectionImage
 
 
 class AircraftThreeView(QWidget):
     open_view = Signal(str)
+    images_changed = Signal()
 
     def __init__(self, scene):
         super().__init__()
         self.scene = scene
+        self.images = {}
+        self.image_drag = None
         self.setMinimumSize(320, 230)
         self.setAccessibleName("機体3Dモデルの三面図")
         self.setCursor(Qt.CursorShape.OpenHandCursor)
@@ -28,6 +32,7 @@ class AircraftThreeView(QWidget):
         self.zoom = 1.
         self.pan = QPointF()
         self.drag = None
+        self.image_drag = None
         self.setCursor(Qt.CursorShape.OpenHandCursor)
         self.update()
 
@@ -42,27 +47,56 @@ class AircraftThreeView(QWidget):
             "left": QRectF(area.left()+w+gap, area.top()+h+gap, w, h),
         }
 
+    def plot_frames(self):
+        """Shared metre scale and screen location of the aircraft datum for each view."""
+        header = self.fontMetrics().height() + 9
+        plots = {k:r.adjusted(7,header,-7,-7) for k,r in self.panels().items()}
+        bounds = self.scene.bounds if self.scene.faces else ((-5.,5.),)*3
+        spans = [hi-lo for lo,hi in bounds]
+        mid = [lo/2+hi/2 for lo,hi in bounds]
+        scales = []
+        for view, rect in plots.items():
+            for axis, length in zip(VIEW_BASIS[view], (rect.width(),rect.height())):
+                extent = sum(abs(a)*s for a,s in zip(axis,spans))
+                if extent > 0:
+                    scales.append(length/extent)
+        scale = min(scales, default=1.)*.92*self.zoom
+        frames = {}
+        for view, rect in plots.items():
+            cx,cy = (sum(a*b for a,b in zip(axis,mid)) for axis in VIEW_BASIS[view][:2])
+            datum = rect.center()+self.pan+QPointF(-cx*scale,cy*scale)
+            frames[view] = rect, datum, scale
+        return frames
+
+    def set_image(self, view, image, name):
+        rect, datum, scale = self.plot_frames()[view]
+        center = (rect.center()-datum)/scale
+        width = .9*min(rect.width(), rect.height()*image.width()/image.height())/scale
+        self.images[view] = ProjectionImage(image,name,center.x(),-center.y(),width)
+        self.images_changed.emit()
+        self.update()
+
+    def remove_image(self, view):
+        self.images.pop(view,None)
+        self.image_drag = None
+        self.images_changed.emit()
+        self.update()
+
+    def image_at(self, pos):
+        return next((v for v,(rect,_,_) in self.plot_frames().items()
+                     if rect.contains(pos) and v in self.images), None)
+
     def paintEvent(self, event):
         painter = QPainter(self)
         try:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             painter.fillRect(self.rect(), QColor("#f5f8fb"))
-            if not self.scene.faces:
+            if not self.scene.faces and not self.images:
                 painter.setPen(QColor("#40576a"))
                 painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "表示できる機体寸法がありません")
                 return
             panels = self.panels()
-            header = painter.fontMetrics().height() + 9
-            plots = {key: rect.adjusted(7, header, -7, -7) for key, rect in panels.items()}
-            spans = [hi-lo for lo,hi in self.scene.bounds]
-            mid = [lo/2+hi/2-c for (lo,hi),c in zip(self.scene.bounds,self.scene.center)]
-            scales = []
-            for view, rect in plots.items():
-                for axis, length in zip(VIEW_BASIS[view], (rect.width(), rect.height())):
-                    extent = sum(abs(a)*s for a,s in zip(axis,spans))
-                    if extent > 0:
-                        scales.append(length/extent)
-            scale = min(scales, default=1.)*.92*self.zoom
+            frames = self.plot_frames()
             for view, rect in panels.items():
                 painter.setPen(QPen(QColor("#c6d2dc"), 1))
                 painter.setBrush(QColor("#ffffff"))
@@ -70,11 +104,22 @@ class AircraftThreeView(QWidget):
                 painter.setPen(QColor("#193c55"))
                 painter.drawText(rect.adjusted(9,3,-6,0), Qt.AlignmentFlag.AlignTop, VIEW_NAMES[view])
                 basis = VIEW_BASIS[view]
-                cx, cy = (sum(a*b for a,b in zip(axis,mid)) for axis in basis[:2])
-                origin = plots[view].center()+self.pan+QPointF(-cx*scale,cy*scale)
+                plot, datum, scale = frames[view]
                 painter.save()
-                painter.setClipRect(plots[view])
-                self.scene.draw_projection(painter, basis, origin, scale)
+                painter.setClipRect(plot)
+                layer = self.images.get(view)
+                if layer:
+                    center = datum + QPointF(layer.horizontal,-layer.vertical)*scale
+                    w = layer.width*scale
+                    h = w*layer.image.height()/layer.image.width()
+                    painter.save()
+                    painter.setOpacity(layer.opacity)
+                    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+                    painter.drawImage(QRectF(center.x()-w/2,center.y()-h/2,w,h),layer.image)
+                    painter.restore()
+                if self.scene.faces:
+                    cx,cy = (sum(a*b for a,b in zip(axis,self.scene.center)) for axis in basis[:2])
+                    self.scene.draw_projection(painter,basis,datum+QPointF(cx,-cy)*scale,scale)
                 painter.restore()
             # One metric scale applies to all three projections.
             length = min(60.,panels["top"].width()/4)/scale if scale > 0 else 0.
@@ -90,7 +135,7 @@ class AircraftThreeView(QWidget):
             painter.end()
 
     def mouseDoubleClickEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton:
+        if event.button() == Qt.MouseButton.LeftButton and not event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
             for view, rect in self.panels().items():
                 if rect.contains(event.position()):
                     self.drag = None
@@ -99,25 +144,48 @@ class AircraftThreeView(QWidget):
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
+            if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+                self.image_drag = self.image_at(event.position())
+                if self.image_drag is None:
+                    return
             self.drag = event.position()
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
 
     def mouseMoveEvent(self, event):
         if self.drag is not None:
-            self.pan += event.position()-self.drag
+            delta = event.position()-self.drag
+            if self.image_drag in self.images:
+                layer = self.images[self.image_drag]
+                scale = self.plot_frames()[self.image_drag][2]
+                layer.horizontal += delta.x()/scale
+                layer.vertical -= delta.y()/scale
+                self.images_changed.emit()
+            else:
+                self.pan += delta
             self.drag = event.position()
             self.update()
 
     def mouseReleaseEvent(self, event):
+        self.image_drag = None
         self.drag = None
         self.setCursor(Qt.CursorShape.OpenHandCursor)
 
     def hideEvent(self, event):
+        self.image_drag = None
         self.drag = None
         self.setCursor(Qt.CursorShape.OpenHandCursor)
         super().hideEvent(event)
 
     def wheelEvent(self, event):
+        if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+            view = self.image_at(event.position())
+            if view:
+                layer = self.images[view]
+                layer.width = min(1e8, max(.000001, layer.width * 1.18**(event.angleDelta().y()/120)))
+                self.images_changed.emit()
+                self.update()
+            event.accept()
+            return
         self.zoom = max(.25, min(8., self.zoom * 1.18**(event.angleDelta().y()/120)))
         self.update()
         event.accept()

@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QHeaderView, QLa
     QPushButton, QSizePolicy, QStackedWidget, QLineEdit, QSplitter)
 from .aircraft_input_diagram import DiagramCanvas, GUIDE_DIR
 from .orthographic_views import AircraftThreeView
+from .projection_images import ProjectionImageDialog
 from .shape_3d import AircraftModelCanvas, VIEW_NAMES
 from .geometry_browser import GeometryBrowser
 from .native_input_colors import InputKind, color_editor, color_item, edit_text, highlight_deck, input_kind, input_legend
@@ -126,6 +127,10 @@ class DeckInspector(QWidget):
         self.surface_style.currentIndexChanged.connect(
             lambda: self.model_canvas.set_surface_style(self.surface_style.currentData()))
         self.canvas = AircraftThreeView(self.model_canvas)
+        self.image_settings = ProjectionImageDialog(self.canvas, self.shape)
+        self.image_button = QPushButton("下絵を設定…")
+        self.image_button.clicked.connect(self.image_settings.show)
+        bar.insertWidget(2, self.image_button)
         self.canvas.open_view.connect(self.open_projection)
         self.shape_views.addWidget(self.model_canvas)
         self.shape_views.addWidget(self.canvas)
@@ -314,7 +319,8 @@ class DeckInspector(QWidget):
         case = self.cases[index] if 0<=index<len(self.cases) else None
         self.show_airfoil()
         self.refresh_fields()
-        model = case.preview() if case and not case.inherited else None
+        explicit_body = case and any(f.group=="BODY" for f in case.fields)
+        model = case.preview() if case and (not case.inherited or (case.saved_body and explicit_body)) else None
         self.preview_model = model
         self.update_profiles(case, model)
         self.geometry_browser.bind(case)
@@ -330,11 +336,22 @@ class DeckInspector(QWidget):
                 values = values[:int(n)]
             return ", ".join(str(v) for v in values) or "このケースに明示なし"
         info = f"Mach  {schedule('MACH','NMACH')}　｜　迎角 [°]  {schedule('ALSCHD','NALPHA')}"
-        self.conditions.setText(info + ("　｜　SAVE 継承あり。明示カードのみ表示、形状確認は継承元を参照。"
-            if case.inherited else f"　｜　入力長さ {case.unit}"))
-        self.shape_case.setText(case.title+"\n"+self.conditions.text())
+        inheritance = "　｜　SAVE：胴体の継承入力にこのケースの変更を反映。" if model else "　｜　SAVE：継承元の形状を確認してください。"
+        self.conditions.setText(info + (inheritance if case.inherited else f"　｜　入力長さ {case.unit}"))
+        detail = ""
+        if model and explicit_body:
+            body = next(c for c in model.components if c.key=="body")
+            if body.status != "DRAWN":
+                detail = "　｜　胴体を描画できません："+"、".join(body.reasons)
+            self.shape_case.setToolTip(" ".join(body.notes or body.reasons))
+        else:
+            self.shape_case.setToolTip("")
+        self.shape_case.setText(case.title+"\n"+self.conditions.text()+detail)
 
     def switch_view(self, index):
+        self.image_button.setVisible(index==1)
+        if index==0:
+            self.image_settings.hide()
         self.view_picker.setVisible(index==0)
         self.dimension.setVisible(index==0)
         self.dimension_guide.setVisible(index==0)
@@ -342,13 +359,13 @@ class DeckInspector(QWidget):
         self.drag_mode.setVisible(index==0)
         if index:
             self.model_canvas.cancel_move()
-            self.shape_hint.setText("3図は同じ縮尺です。ドラッグで表示移動、ホイールで拡大・縮小。"
-                                    "図をダブルクリックすると、その視点を大きく表示します。 "+self.profile_status)
+            self.shape_hint.setText("ドラッグで移動、ホイールで拡縮。Shiftで下絵を調整。図をダブルクリックで単独表示。 "+self.profile_status)
         else:
             hint=("クリックで部品を選択、左ドラッグで回転、ホイールで拡大・縮小。"
                   if self.drag_mode.currentData()=="rotate" else
                   "部品を左ドラッグし、離して確定。Escで取消。胴体は前後のみ。")
             self.shape_hint.setText(hint+" "+self.profile_status)
+        self.shape.layout().activate()
 
     def reflect_view(self, key):
         with QSignalBlocker(self.view_picker):

@@ -292,6 +292,9 @@ class OriginalWorkbench(QMainWindow):
 
     def load_bytes(self, data, name='manual.inp'):
         self.study_on_finish=False
+        self.inspector.canvas.images.clear()
+        self.inspector.canvas.images_changed.emit()
+        self.inspector.canvas.update()
         self.raw_toggle.setChecked(True)
         try:text=data.decode('ascii')
         except UnicodeDecodeError as exc:

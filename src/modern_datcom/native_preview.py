@@ -3,7 +3,7 @@
 Positions refer to the editor text. The executable always receives the deck,
 including cards outside the preview subset.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import re
 
 from modern_datcom.geometry_preview import build_aircraft_preview
@@ -53,6 +53,7 @@ class DeckCase:
     inherited: bool
     airfoils: tuple
     insert_at: int
+    saved_body: tuple = ()
 
     def airfoil_cards(self, surface):
         return [card for card in self.airfoils if card.value[5].upper() == surface]
@@ -89,16 +90,17 @@ class DeckCase:
                 return {}
             return mapped(group, PLAN)
 
-        body = {k.lower(): self.vector("BODY", k) or None for k in ("X", "S", "P", "R")}
-        nx = self.scalar("BODY","NX")
+        source = replace(self, fields=[*self.saved_body,*self.fields]) if self.saved_body else self
+        assigned = {f.name.split("(")[0] for f in source.fields if f.group == "BODY"}
+        body = {k.lower(): source.vector("BODY", k) if k in assigned else None
+                for k in ("X", "S", "P", "R", "ZU", "ZL")}
+        nx = source.scalar("BODY","NX")
         if nx in range(2,21):
             # BODY uses only the first NX stations, also after a shorter array
             # assignment supersedes part of a previous namelist.
             body = {k: v[:int(nx)] if v else None for k,v in body.items()}
-        body.update(method=self.scalar("BODY","METHOD") or 1, ellip=self.scalar("BODY","ELLIP") or 1)
-        if (body["method"] != 1 or body["ellip"] != 1 or self.scalar("BODY","NX") != len(body["x"] or ())
-                or any(f.group=="BODY" and f.name.split("(")[0] in ("ZU","ZL") for f in self.fields)):
-            body = {}
+        body.update(nx=nx, method=source.scalar("BODY","METHOD") if "METHOD" in assigned else 1,
+                    ellip=source.scalar("BODY","ELLIP") if "ELLIP" in assigned else 1)
         mode = {("r",):"R_ONLY", ("s",):"S_ONLY", ("r","s","p"):"R_S_P_EXPLICIT"}.get(
             tuple(k for k in ("r","s","p") if body.get(k) is not None))
         ref = mapped("SYNTHS", dict(xcg="XCG", zcg="ZCG", xw="XW", zw="ZW", aliw_deg="ALIW"))
@@ -118,7 +120,7 @@ class DeckCase:
             scale_fields(tail, ("xh","zh"))
             for surface in (raw["wing"],tail.get("planform",{})):
                 scale_fields(surface, ("root_chord","tip_chord","semispan","exposed_semispan"))
-            for key in ("x","r","s","p"):
+            for key in ("x","r","s","p","zu","zl"):
                 if body.get(key):
                     factor = scale**2 if key=="s" else scale
                     body[key] = [v*factor if v is not None else None for v in body[key]]
@@ -147,8 +149,12 @@ def read_cases(text):
                 unit = dims[-1].lower()
             cards = tuple(Assignment("NACA", m[0][5].upper(), m[0], offset+m.start(), offset+m.end())
                           for m in NACA_LINE.finditer(part))
+            saved_body = ()
+            if inherited and cases and cases[-1].unit == unit:
+                prev = cases[-1]
+                saved_body = prev.saved_body + tuple(f for f in prev.fields if f.group=="BODY")
             cases.append(DeckCase(title[1].strip() if title else f"Case {len(cases)+1}", fields, unit, inherited,
-                                  cards, offset+len(part)))
+                                  cards, offset+len(part),saved_body))
         inherited = bool(re.search(r"(?im)^ *SAVE\s*$",part))
         if end:
             offset = end.end()
