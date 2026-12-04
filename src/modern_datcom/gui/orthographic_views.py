@@ -16,6 +16,8 @@ class AircraftThreeView(QWidget):
     def __init__(self, scene):
         super().__init__()
         self.scene = scene
+        self.station_editor = None
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.images = {}
         self.image_drag = None
         self.setMinimumSize(320, 230)
@@ -136,6 +138,8 @@ class AircraftThreeView(QWidget):
                 if layer and layer.in_front:
                     self.draw_image(painter, layer, datum, scale)
                 painter.restore()
+            if self.station_editor:
+                self.station_editor.paint(painter,self)
             # One metric scale applies to all three projections.
             length = min(60.,panels["top"].width()/4)/scale if scale > 0 else 0.
             if length > 0 and isfinite(length):

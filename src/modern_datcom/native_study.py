@@ -5,6 +5,7 @@ import json
 
 from .native_backend import NativeRunResult, digest, parse_native_output, quantity_unit, table_series
 from .native_preview import read_cases
+from .body_profiles import active_profiles
 from .native_result_labels import configuration_label
 
 BW = "WING-BODY CONFIGURATION"
@@ -28,6 +29,10 @@ def check_deck(text):
         return [Finding(0, "deck", "半角英数字の DATCOM 入力を開くか、教材機を選んでください。", True)]
     issues = []
     for i, case in enumerate(cases):
+        if case.profile_error:
+            issues.append(Finding(i,"body",case.profile_error,True))
+        elif case.body_profiles and not case.inherited and len(active_profiles(case))!=len(case.body_profiles):
+            issues.append(Finding(i,"body","一部の輪郭点と BODY 寸法が一致しません。図では該当断面を楕円で表示し、計算には現在の BODY 寸法を使用します。"))
         names = {(f.group, f.name.split("(")[0]) for f in case.fields}
         if case.inherited:
             issues.append(Finding(i, "deck", "SAVE で引き継ぐ項目は継承元のケースで確認してください。"))

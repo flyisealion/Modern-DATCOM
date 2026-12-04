@@ -405,6 +405,59 @@ def smoke_native(app, window, path, fixture_root):
         checks['three_view_image_transform'] = (layer.width == starting_width*1.25
               and layer.angle_deg == 32.75 and layer.in_front and window.input_bytes()==deck)
         canvas.grab().save(str(path.with_name('asymmetric-body-underlay.png')))
+        window.load_path(window.root / AIRCRAFT_DIR / 'cessna-172s.inp')
+        inspector.geometry_browser.select_part('body')
+        stations = inspector.geometry_browser.stations
+        stations.select(3)
+        original = window.input_bytes()
+        stations.add.click()
+        checks['body_station_insert'] = (stations.row==4 and len(stations.data.rings)==15
+                                         and stations.data.columns['X'][4]==5.)
+        inserted = window.input_bytes()
+        stations.delete.click()
+        checks['body_station_delete'] = len(stations.data.rings)==14
+        window.editor.undo()
+        checks['body_station_undo'] = window.input_bytes()==inserted
+        window.editor.undo()
+        assert window.input_bytes()==original
+        stations.select(3)
+        stations.add.click()
+        stations.apply_value('R',1.6)
+        from ..body_profiles import rounded_floor, active_profiles
+        custom=rounded_floor(1.6,1.5,-1.2)
+        assert inspector.geometry_browser.commit({},authored={stations.row:custom})
+        checks['flat_floor_geometry']=(5. in active_profiles(inspector.geometry_browser.case)
+                                      and bool(stations.data.columns['S']) and bool(stations.data.columns['P']))
+        project=path.with_name('edited-cessna.mdair')
+        window.write_input_file(project)
+        window.load_path(project)
+        inspector.geometry_browser.select_part('body')
+        stations.select(4)
+        checks['flat_floor_reopen']=5. in active_profiles(inspector.geometry_browser.case)
+        from .body_profile_editor import ProfileDialog
+        profile_view=ProfileDialog(stations,custom,'ft',5)
+        profile_view.show()
+        app.processEvents()
+        assert profile_view.grab().save(str(path.with_name('body-profile-points.png')))
+        profile_view.close()
+        inspector.shape_mode.setCurrentIndex(0)
+        inspector.drag_mode.setCurrentIndex(inspector.drag_mode.findData('rotate'))
+        inspector.surface_style.setCurrentIndex(inspector.surface_style.findData('solid'))
+        inspector.canvas.images.clear()
+        inspector.shape.show()
+        app.processEvents()
+        assert inspector.shape.grab().save(str(path.with_name('body-stations-3d.png')))
+        inspector.shape_mode.setCurrentIndex(1)
+        app.processEvents()
+        assert inspector.shape.grab().save(str(path.with_name('body-stations-three-view.png')))
+        edited = window.input_bytes()
+        window.start_run()
+        wait()
+        edited_run = window.lifecycle.result
+        checks['body_station_native_run'] = (edited != original and b'!MD-BODY' not in edited and bool(window.current_table.rows)
+            and (edited_run.archive/'input.inp').read_bytes()==edited)
+        snapshots.append(dict(study='fuselage_station', input_sha256=digest(edited),
+                              output_sha256=semantic_digest(edited_run.output)))
         result=dict(passed=all(checks.values()),checks=checks,snapshot=dict(backend='original-digital-datcom',
             engine_sha256=engine.sha256,source_sha256=engine.source_sha256,runtime_files=dict(engine.runtime_files),cases=snapshots),
             build=window.build_info,subagents_used=False)

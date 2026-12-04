@@ -27,6 +27,7 @@ from modern_datcom.build_info import display_identity, load_build_info
 from modern_datcom.native_backend import (NativeEngine, NativeRunRequest, NativeResultLifecycle,
     NativeRunResult, digest, quantity_unit, run_native, table_series, write_json)
 from modern_datcom.native_input import common_aircraft_deck
+from modern_datcom.body_profiles import RECORD, MARKER
 
 
 def resource_root():
@@ -319,6 +320,8 @@ class OriginalWorkbench(QMainWindow):
 
     def input_bytes(self):
         text=self.editor.toPlainText()
+        if MARKER in text:
+            return RECORD.sub("",text).encode("ascii")
         return self.original_bytes if text==self.loaded_text and self.original_bytes is not None else text.encode('ascii')
 
     def load_path(self,path):
@@ -329,16 +332,30 @@ class OriginalWorkbench(QMainWindow):
             self.report_error(str(exc));return False
 
     def open_deck(self):
-        path,_=QFileDialog.getOpenFileName(self,'DATCOM input',str(self.root),'DATCOM input (*.inp *.INP *.dat *.dcm *.txt);;All files (*)')
+        path,_=QFileDialog.getOpenFileName(self,'機体入力を開く',str(self.root),'機体入力 (*.mdair *.inp *.INP *.dat *.dcm *.txt);;All files (*)')
         if path and self.confirm_replace():self.load_path(path)
 
     def save_deck(self):
-        path,_=QFileDialog.getSaveFileName(self,'Save DATCOM input',self.input_name,'DATCOM input (*.inp)')
+        custom = MARKER in self.editor.toPlainText()
+        native = 'Original DATCOM 入力 (*.inp)'
+        project = 'Modern DATCOM 機体（輪郭点を保存） (*.mdair)'
+        name = str(Path(self.input_name).with_suffix('.mdair' if custom else '.inp'))
+        path,_=QFileDialog.getSaveFileName(self,'機体入力を保存',name,
+            ';;'.join((project,native) if custom else (native,project)))
         if path:
             try:
-                Path(path).write_bytes(self.input_bytes())
-                self.editor.document().setModified(False)
+                store_points = Path(path).suffix.lower()=='.mdair'
+                if custom and not store_points and QMessageBox.question(self,'DATCOM 入力を書き出す',
+                    'この形式には半幅・面積・周長・上下端が保存されます。輪郭点を再編集するには .mdair で保存してください。DATCOM 入力を書き出しますか？')!=QMessageBox.StandardButton.Yes:
+                    return
+                self.write_input_file(Path(path))
+                if store_points or not custom:
+                    self.editor.document().setModified(False)
             except (OSError,UnicodeError) as exc:self.report_error(str(exc))
+
+    def write_input_file(self,path):
+        data=(self.editor.toPlainText().encode('ascii') if path.suffix.lower()=='.mdair' else self.input_bytes())
+        path.write_bytes(data)
 
     def open_aircraft_json(self):
         path,_=QFileDialog.getOpenFileName(self,'Explicit common aircraft JSON',str(self.root),'Aircraft JSON (*.json)')

@@ -106,6 +106,7 @@ class AircraftModelCanvas(QWidget):
         self.press_pos = None
         self.picked_faces = []
         self.selected_part = None
+        self.station_editor = None
         self.surface_style = "solid"
         self.move_mode = "rotate"
         self.moving_part = None
@@ -325,6 +326,8 @@ class AircraftModelCanvas(QWidget):
         self.picked_faces.clear()
         self.draw_projection(painter, tuple(zip(*self.camera_axes())), origin,
                              self.view_scale(), interactive=True)
+        if self.station_editor:
+            self.station_editor.paint(painter,self)
 
     def draw_projection(self, painter, basis, origin, scale, *, interactive=False):
         """Paint the current loft and CG with an orthographic camera."""

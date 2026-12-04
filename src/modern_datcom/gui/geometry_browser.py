@@ -6,8 +6,12 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QDoubleSpinBox, QFormL
     QVBoxLayout, QWidget)
 
 from ..native_fields import CATALOG, converted, units
+from ..body_station_edit import station_patches
+from ..body_profiles import RECORD, recording
+from ..native_preview import CASE_END
 from ..native_geometry_edit import GROUPS, PARTS, STATIONS, deck_edits, literal, surface_fields, translation_edits
 from .native_input_colors import InputKind, color_editor, color_item, edit_text
+from .body_station_editor import StationEditor
 
 
 def fixed_item(text):
@@ -42,10 +46,9 @@ class BodyStations(QDialog):
             n = max(2, min(20,max(map(len,vectors.values()))))
         self.grid = QTableWidget(n,len(self.keys))
         color_editor(self.grid,InputKind.COMPONENT)
-        names = {"X":"前後位置","R":"半幅（円は半径）","S":"面積","P":"周長","ZU":"上面高さ","ZL":"下面高さ"}
-        unit = case.unit if case else "ft"
-        self.scales={k:units(CATALOG["BODY"][k][0],unit,length,None) for k in self.keys}
-        self.grid.setHorizontalHeaderLabels([f"{names[k]} {k} [{self.scales[k][1]}]" for k in self.keys])
+        self.unit = case.unit if case else "ft"
+        self.length = length
+        self.update_headers()
         self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         for c,k in enumerate(self.keys):
             for r in range(n):
@@ -54,11 +57,19 @@ class BodyStations(QDialog):
         layout.addWidget(self.grid)
         row = QHBoxLayout()
         layout.addLayout(row)
-        insert,remove = QPushButton("断面を挿入"),QPushButton("選択断面を削除")
-        row.addWidget(insert)
-        row.addWidget(remove)
-        insert.clicked.connect(self.insert_row)
-        remove.clicked.connect(lambda:self.grid.removeRow(self.grid.currentRow()) if self.grid.currentRow()>=0 else None)
+        before,after,remove = QPushButton("手前に挿入"),QPushButton("後ろに挿入"),QPushButton("選択断面を削除")
+        for button in (before,after,remove):
+            row.addWidget(button)
+        before.clicked.connect(lambda:self.insert_row(before=True))
+        after.clicked.connect(lambda:self.insert_row())
+        remove.clicked.connect(self.delete_row)
+        extra=QHBoxLayout()
+        layout.addLayout(extra)
+        for label,keys in (("上下端 ZU/ZL を入力",("ZU","ZL")),("半幅・面積・周長を入力",("R","S","P"))):
+            button=QPushButton(label)
+            button.setEnabled(any(k not in self.keys for k in keys))
+            button.clicked.connect(lambda checked=False,ks=keys,b=button:self.add_columns(ks,b))
+            extra.addWidget(button)
         self.note = QLabel("水色の欄は部品設定と連動します。前後位置を機首側から順に入力してください。")
         layout.addWidget(self.note)
         buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Ok|QDialogButtonBox.StandardButton.Cancel)
@@ -66,14 +77,48 @@ class BodyStations(QDialog):
         buttons.accepted.connect(self.validate)
         buttons.rejected.connect(self.reject)
 
-    def insert_row(self):
+    def update_headers(self):
+        names = {"X":"前後位置","R":"半幅（円は半径）","S":"面積","P":"周長","ZU":"上面高さ","ZL":"下面高さ"}
+        self.scales={k:units(CATALOG["BODY"][k][0],self.unit,self.length,None) for k in self.keys}
+        self.grid.setHorizontalHeaderLabels([f"{names[k]} {k} [{self.scales[k][1]}]" for k in self.keys])
+
+    def add_columns(self, keys, button):
+        for key in keys:
+            if key not in self.keys:
+                col=len(self.keys)
+                self.keys.append(key)
+                self.original[key]=[]
+                self.grid.insertColumn(col)
+                for r in range(self.grid.rowCount()):
+                    self.set_value(r,col,"")
+        self.update_headers()
+        button.setEnabled(False)
+        self.note.setText("追加した列に、全断面の値を入力してください。")
+
+    def delete_row(self):
+        if self.grid.rowCount()<=2:
+            self.note.setText("胴体には少なくとも2断面が必要です。")
+        elif self.grid.currentRow()>=0:
+            self.grid.removeRow(self.grid.currentRow())
+
+    def insert_row(self,before=False):
         if self.grid.rowCount()>=20:
             self.note.setText("断面数の上限は20です。")
             return
-        row=self.grid.currentRow()+1 if self.grid.currentRow()>=0 else self.grid.rowCount()
+        count=self.grid.rowCount()
+        row=self.grid.currentRow() if self.grid.currentRow()>=0 else (0 if before else count-1)
+        row+=0 if before else 1
         self.grid.insertRow(row)
         for column in range(self.grid.columnCount()):
-            self.set_value(row,column,"")
+            value=""
+            if 0<row<count:
+                try:
+                    neighbours=[float(literal(self.grid.item(i,column).text()).replace("D","E"))
+                                for i in (row-1,row+1)]
+                    value=format(neighbours[0]/2+neighbours[1]/2,".12g")
+                except (AttributeError,ValueError):
+                    pass
+            self.set_value(row,column,value)
         self.grid.setCurrentCell(row,0)
 
     def set_value(self,row,column,value):
@@ -87,6 +132,7 @@ class BodyStations(QDialog):
             if not 2<=n<=20:
                 raise ValueError("2～20の断面を入力してください。")
             changes = {} if self.original_count==n else {("BODY","NX"):[str(n)]}
+            heights={}
             for c,key in enumerate(self.keys):
                 values=[literal(self.grid.item(r,c).text() if self.grid.item(r,c) else "") for r in range(n)]
                 scale=self.scales[key][0]
@@ -98,8 +144,13 @@ class BodyStations(QDialog):
                     raise ValueError("前後位置は昇順にしてください。")
                 if key in ("R","S","P") and min(numbers)<0:
                     raise ValueError("半径・面積・周長には0以上を入力してください。")
+                if key in ("ZU","ZL"):
+                    heights[key]=numbers
                 if numbers != self.original[key][:n] or self.original_count!=n:
                     changes["BODY",key]=values
+            if "ZU" in heights and "ZL" in heights and any(
+                    u<l for u,l in zip(heights["ZU"],heights["ZL"])):
+                raise ValueError("各断面で上面 ZU は下面 ZL 以上にしてください。")
             self.changes=changes
             self.accept()
         except ValueError as exc:
@@ -133,8 +184,13 @@ class GeometryBrowser(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
         self.table.setColumnWidth(1,78)
         layout.addWidget(self.table,1)
+        self.stations=StationEditor(self)
+        layout.addWidget(self.stations,1)
         steps=QHBoxLayout()
-        layout.addLayout(steps)
+        self.nudge_bar=QWidget()
+        self.nudge_bar.setLayout(steps)
+        steps.setContentsMargins(0,0,0,0)
+        layout.addWidget(self.nudge_bar)
         steps.addWidget(QLabel("変更幅"))
         self.step=QDoubleSpinBox()
         self.step.setDecimals(5)
@@ -177,6 +233,9 @@ class GeometryBrowser(QWidget):
 
     def refresh(self,*_):
         part=self.part
+        self.stations.bind(self.case,getattr(self.inspector,"preview_model",None),part=="body")
+        self.table.setVisible(part!="body")
+        self.nudge_bar.setVisible(part!="body")
         self.inspector.model_canvas.select_part(part)
         group=GROUPS[part]
         self.present=bool(self.case and any(f.group==group for f in self.case.fields))
@@ -210,6 +269,7 @@ class GeometryBrowser(QWidget):
                 color_item(item,InputKind.COMPONENT)
                 self.table.setItem(i,1,item)
         self.note.setText("SAVE継承ケースの形状は継承元で編集してください。" if locked else
+                          "間に追加すると、入力済みの各列を隣接断面から線形補間します。" if self.stations.data else
                           "値をダブルクリックしてEnterで反映。変更幅と＋／−で微調整できます。" if self.keys else
                           "寸法を入力して「OK」で機体に反映します。")
 
@@ -217,10 +277,28 @@ class GeometryBrowser(QWidget):
         return units(CATALOG[g][k][0],self.case.unit if self.case else "ft",
                      self.inspector.length_units.value,self.inspector.angle_units.value)
 
-    def commit(self,changes):
+    def commit(self,changes,authored=None):
         editor=self.inspector.editor
         text=editor.toPlainText()
-        patches=deck_edits(text,self.case,changes)
+        if authored or (changes and all(group=="BODY" for group,_ in changes)):
+            annotations=[]
+            try:
+                if self.stations.data and (authored or self.case.body_profiles):
+                    changes,profiles=self.stations.data.with_profiles(self.case,changes,authored)
+                    start=max((m.end() for m in CASE_END.finditer(text,0,self.case.insert_at)),default=0)
+                    old=RECORD.search(text,start,self.case.insert_at)
+                    new=recording(profiles)
+                    if old:
+                        annotations.append((old.start(),old.end(),new))
+                    elif new:
+                        pos=self.case.insert_at
+                        annotations.append((pos,pos,("\n" if pos and text[pos-1]!="\n" else "")+new))
+                patches=sorted(station_patches(text,self.case,changes)+annotations,reverse=True)
+            except ValueError as exc:
+                self.note.setText(str(exc))
+                return False
+        else:
+            patches=deck_edits(text,self.case,changes)
         cursor=editor.textCursor()
         cursor.beginEditBlock()
         for start,end,value in patches:
@@ -228,6 +306,7 @@ class GeometryBrowser(QWidget):
             cursor.setPosition(len(text[:end].encode("utf-16-le"))//2,QTextCursor.MoveMode.KeepAnchor)
             cursor.insertText(value)
         cursor.endEditBlock()
+        return True
 
     def translate(self,part,dx,dz):
         try:

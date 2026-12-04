@@ -3,11 +3,12 @@
 Positions refer to the editor text. The executable always receives the deck,
 including cards outside the preview subset.
 """
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 import re
 
 from modern_datcom.geometry_preview import build_aircraft_preview
 from modern_datcom.native_fields import METRES
+from .body_profiles import parse_records, draw_profiles
 
 CASE_END = re.compile(r"(?im)^ *NEXT +CASE\b.*$")
 GROUP = re.compile(r"(?im)^ *\$([A-Z][A-Z0-9]*)\b([^$]*?)\$")
@@ -54,6 +55,8 @@ class DeckCase:
     airfoils: tuple
     insert_at: int
     saved_body: tuple = ()
+    body_profiles: dict = field(default_factory=dict)
+    profile_error: str = ""
 
     def airfoil_cards(self, surface):
         return [card for card in self.airfoils if card.value[5].upper() == surface]
@@ -124,7 +127,8 @@ class DeckCase:
                 if body.get(key):
                     factor = scale**2 if key=="s" else scale
                     body[key] = [v*factor if v is not None else None for v in body[key]]
-        return build_aircraft_preview(raw, body_mode=mode)
+        model=build_aircraft_preview(raw, body_mode=mode)
+        return draw_profiles(model,source,METRES[self.unit]) if source.body_profiles and self.unit in METRES else model
 
 
 def read_cases(text):
@@ -153,8 +157,11 @@ def read_cases(text):
             if inherited and cases and cases[-1].unit == unit:
                 prev = cases[-1]
                 saved_body = prev.saved_body + tuple(f for f in prev.fields if f.group=="BODY")
+            profiles, error=parse_records(part)
+            if inherited and saved_body and not profiles:
+                profiles=cases[-1].body_profiles
             cases.append(DeckCase(title[1].strip() if title else f"Case {len(cases)+1}", fields, unit, inherited,
-                                  cards, offset+len(part),saved_body))
+                                  cards, offset+len(part),saved_body,profiles,error))
         inherited = bool(re.search(r"(?im)^ *SAVE\s*$",part))
         if end:
             offset = end.end()
