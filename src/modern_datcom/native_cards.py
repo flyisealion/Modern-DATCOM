@@ -63,7 +63,21 @@ def decimal_field(group, field, value):
     return ','.join(parts)
 
 
-def _fit_card(line, tail, newline):
+def next_array_field(field, values):
+    """Source subscript after these comma-delimited values, including n*value."""
+    if not field:
+        return ''
+    name, _, subscript = field.partition('(')
+    index = int(subscript[:-1]) if subscript else 1
+    for item in values.split(','):
+        token = item.strip()
+        if token:
+            count, repeat, _ = token.partition('*')
+            index += int(count) if repeat and count.isascii() and count.isdigit() else 1
+    return f'{name}({index})'
+
+
+def _fit_card(line, tail, newline, field):
     """Keep the 80-column card reader and any original trailing sequence area separate."""
     line = line.rstrip(' ')
     parts = []
@@ -73,8 +87,20 @@ def _fit_card(line, tail, newline):
             split = line.rfind(',', 0, split - 1) + 1
         if not split:
             raise ValueError('実数を小数表記にすると入力カードが80桁を超えます。値を分けて入力してください。')
-        parts.append(line[:split])
-        line = '  ' + line[split:].lstrip(' ')
+        before = line[:split]
+        parts.append(before)
+        rest = line[split:].lstrip(' ')
+        if FIELD.match(rest):
+            line = '  ' + rest
+        else:
+            matches = list(FIELD.finditer(before))
+            if matches:
+                field = matches[-1][1]
+                before = before[matches[-1].end():]
+            field = next_array_field(field, before)
+            if not field:
+                raise ValueError('80桁を超える配列の変数名と開始添字を指定してください。')
+            line = f'  {field}={rest}'
     parts.append(line.ljust(80) + tail if tail else line)
     return newline.join(parts)
 
@@ -83,6 +109,7 @@ def decimal_deck(text):
     """Normalize known REAL assignments in native cards at the save/run boundary."""
     output = []
     group = field = ''
+    adjusted = False
     for raw in text.splitlines(keepends=True):
         line = raw.rstrip('\r\n')
         eol = raw[len(line):]
@@ -90,6 +117,7 @@ def decimal_deck(text):
         header = re.match(r'^ *\$([A-Z][A-Z0-9]*)\b', card, re.I)
         if header:
             group, field = header[1].upper(), ''
+            adjusted = False
         elif not card.startswith(' '):
             group = field = ''
         if not group:
@@ -98,15 +126,24 @@ def decimal_deck(text):
         start = header.end() if header else 0
         body, end, rest = card[start:].partition('$')
         pieces = [card[:start]]
+        initial_field = field
         last = 0
         for match in FIELD.finditer(body):
             pieces.extend((decimal_field(group, field, body[last:match.start()]), match[0]))
             field, last = match[1], match.end()
         pieces.extend((decimal_field(group, field, body[last:]), end, rest))
+        updated = ''.join(pieces)
+        adjusted = adjusted or updated != card
+        if adjusted and not header and initial_field and re.match(r'^ *[+.0-9-]', card):
+            # TESTOR counts bare continuations from the preceding physical card.
+            # Give the subscript explicitly when a card has been reformatted.
+            indent = len(updated) - len(updated.lstrip(' '))
+            updated = updated[:indent] + initial_field + '=' + updated[indent:]
+        output.append(raw if updated == card else _fit_card(updated, tail, eol or '\n', initial_field) + eol)
         if end:
             group = field = ''
-        updated = ''.join(pieces)
-        output.append(raw if updated == card else _fit_card(updated, tail, eol or '\n') + eol)
+        else:
+            field = next_array_field(field, body[last:])
     return ''.join(output)
 
 

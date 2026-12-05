@@ -8,6 +8,8 @@ from PySide6.QtWidgets import QApplication
 
 from modern_datcom.body_profiles import MARKER, RECORD
 from modern_datcom.gui.original_app import OriginalWorkbench
+from modern_datcom.native_aircraft_examples import AIRCRAFT_DIR
+from modern_datcom.native_backend import NativeEngine, NativeRunRequest, run_native
 from modern_datcom.native_cards import decimal_deck, decimal_field
 from modern_datcom.native_geometry_edit import literal
 from modern_datcom.native_input import namelist
@@ -37,7 +39,7 @@ class DecimalInputTests(unittest.TestCase):
                 'NACA-W-4-0012\r\nNEXT CASE\r\n $FLTCON ALSCHD(2)=-2,\r\n'
                 '  0,5.,3*1,NALPHA=6$\r\n!MD-BODY-SECTIONS-V1 []\r\nNEXT CASE')
         expected = deck.replace('TYPE=1,CHSTAT=0$', 'TYPE=1.0,CHSTAT=0.0$').replace(
-            '(2)=-2,', '(2)=-2.0,').replace('0,5.,3*1,NALPHA=6$', '0.0,5.,3*1.0,NALPHA=6.0$')
+            '(2)=-2,', '(2)=-2.0,').replace('0,5.,3*1,NALPHA=6$', 'ALSCHD(3)=0.0,5.,3*1.0,NALPHA=6.0$')
         self.assertEqual(decimal_deck(deck), expected)
         self.assertEqual(decimal_deck(expected), expected)
 
@@ -50,10 +52,30 @@ class DecimalInputTests(unittest.TestCase):
         lines = result.splitlines()
         self.assertGreater(len(lines), 1)
         self.assertTrue(all(len(line) <= 80 for line in lines[:-1]))
+        self.assertTrue(lines[1].lstrip().startswith('ALSCHD(12)='))
         self.assertEqual(lines[-1][80:], '00001234')
         deck = '\n'.join(line[:80] for line in lines) + '\nNEXT CASE'
         self.assertEqual(read_cases(deck)[0].vector('FLTCON', 'ALSCHD'), values)
         self.assertEqual(decimal_deck(result), result)
+
+    @unittest.skipUnless((ROOT / 'data/native_backend/runtime/datcom.exe').is_file()
+                         and os.name == 'nt', 'Bundled Windows engine required')
+    def test_reflowed_schedule_matches_explicit_native_subscripts(self):
+        template = (ROOT / AIRCRAFT_DIR / 'cessna-172s.inp').read_text('ascii')
+        values = range(20)
+        raw = ' $FLTCON NALPHA=20,ALSCHD(1)=' + ','.join(map(str, values)) + '$'
+        indexed = ' $FLTCON NALPHA=20.,\n' + ',\n'.join(
+            f'  ALSCHD({i+1})={a}.' for i,a in enumerate(values)) + '$'
+        outputs = []
+        with TemporaryDirectory() as tmp:
+            engine = NativeEngine.bundled(ROOT)
+            for form in (decimal_deck(raw), indexed):
+                deck = template.replace('NEXT CASE', form + '\nNEXT CASE')
+                result = run_native(NativeRunRequest(deck.encode('ascii'), engine), Path(tmp))
+                self.assertEqual(result.status, 'COMPLETED', result.metadata.get('input_errors'))
+                outputs.append([[{k: v['value'] for k, v in row['values'].items()} for row in table.rows]
+                                for table in result.output.tables])
+        self.assertEqual(outputs[0], outputs[1])
 
     def test_geometry_table_and_legacy_project_save(self):
         app = QApplication.instance() or QApplication([])

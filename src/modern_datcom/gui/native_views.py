@@ -18,7 +18,7 @@ from ..native_result_labels import CATEGORIES, CATEGORY_HELP, SHORT_KINDS, WHOLE
 from ..native_section_preview import section_coordinates
 from ..native_shape_panels import display_panels
 from ..native_fields import definition, units, converted
-from ..native_cards import decimal_field
+from ..native_cards import decimal_field, next_array_field
 
 _section_reader = ThreadPoolExecutor(max_workers=1, thread_name_prefix="datcom-section")
 SURFACES = {"wing":("主翼","W"), "tail":("水平尾翼","H"), "vertical":("垂直尾翼","V"), "ventral":("腹びれ","F")}
@@ -548,11 +548,15 @@ class DeckInspector(QWidget):
         if wrap and "," in value:
             tokens = [v.strip() for v in value.split(",")]
             lines = [prefix]
+            target = field.name
             for i,token in enumerate(tokens):
                 final = i==len(tokens)-1
                 if len(lines[-1])+len(token)+(len(suffix) if final else 1)>80:
-                    lines.append("  ")
+                    if not i:
+                        raise ValueError("先頭の値が80桁に収まりません。入力カードを分けてください。")
+                    lines.append("  " + target + "=")
                 lines[-1] += token+("" if final else ",")
+                target = next_array_field(target, token)
             value = "\n".join(lines)[len(prefix):]
         lines = (prefix+value+suffix).splitlines()
         if any(len(line)>80 for line in lines):

@@ -27,10 +27,10 @@ def namelist(name: str, fields: dict) -> str:
         if isinstance(value,(tuple,list)):
             if not value: raise ValueError(f'Empty array {name}.{key}')
             prefix='  '+key+'(1)='
-            for item in value:
+            for index,item in enumerate(value,1):
                 token=_number(item)+','
                 if len(prefix)+len(token)>77:
-                    rows.append(prefix);prefix='  '
+                    rows.append(prefix);prefix=f'  {key}({index})='
                 prefix+=token
             rows.append(prefix)
         else: rows.append('  '+key+'='+_number(value)+',')
