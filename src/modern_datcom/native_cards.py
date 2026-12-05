@@ -3,9 +3,9 @@ import json
 from pathlib import Path
 import re
 import sys
-from .native_numeric import real_literal
+from .native_numeric import real_literal, decimal_literal
 from .native_fields import CATALOG
-from .native_preview import read_cases, CASE_END
+from .native_preview import read_cases, CASE_END, FIELD
 
 ROOT=Path(sys._MEIPASS) if getattr(sys,'frozen',False) else Path(__file__).resolve().parents[2]
 CATALOG_PATH='data/native_backend/input_catalog.json'
@@ -41,6 +41,73 @@ def group_spec(group):
 def field_meaning(group,name):
     key='EXPR' if group.startswith('EXPR') else group
     return CATALOG.get(key,{}).get(name,('-',f'原版 {key}.{name}。説明未確認：原典の同名項目を参照。'))
+
+
+_REAL_FIELDS = {group: {f['name'] for f in spec['fields'] if f['type'] == 'real'}
+                for group, spec in SCHEMA['groups'].items()}
+
+
+def decimal_field(group, field, value):
+    """Leave logical fields, subscripts, repeat counts and incomplete values intact."""
+    group = group.upper()
+    if re.fullmatch(r'EXPR(?:0[1-9]|1[0-9]|20)', group):
+        group = 'EXPR'
+    if field.upper().partition('(')[0] not in _REAL_FIELDS.get(group, ()):
+        return value
+    # Match whole comma-delimited tokens only. Never repair a malformed expression.
+    parts = value.split(',')
+    for i, part in enumerate(parts):
+        token = part.strip()
+        if token:
+            parts[i] = part.replace(token, decimal_literal(token), 1)
+    return ','.join(parts)
+
+
+def _fit_card(line, tail, newline):
+    """Keep the 80-column card reader and any original trailing sequence area separate."""
+    line = line.rstrip(' ')
+    parts = []
+    while len(line) > 80:
+        split = line.rfind(',', 0, 80) + 1
+        if line[split:].strip() == '$':
+            split = line.rfind(',', 0, split - 1) + 1
+        if not split:
+            raise ValueError('実数を小数表記にすると入力カードが80桁を超えます。値を分けて入力してください。')
+        parts.append(line[:split])
+        line = '  ' + line[split:].lstrip(' ')
+    parts.append(line.ljust(80) + tail if tail else line)
+    return newline.join(parts)
+
+
+def decimal_deck(text):
+    """Normalize known REAL assignments in native cards at the save/run boundary."""
+    output = []
+    group = field = ''
+    for raw in text.splitlines(keepends=True):
+        line = raw.rstrip('\r\n')
+        eol = raw[len(line):]
+        card, tail = line[:80], line[80:]
+        header = re.match(r'^ *\$([A-Z][A-Z0-9]*)\b', card, re.I)
+        if header:
+            group, field = header[1].upper(), ''
+        elif not card.startswith(' '):
+            group = field = ''
+        if not group:
+            output.append(raw)
+            continue
+        start = header.end() if header else 0
+        body, end, rest = card[start:].partition('$')
+        pieces = [card[:start]]
+        last = 0
+        for match in FIELD.finditer(body):
+            pieces.extend((decimal_field(group, field, body[last:match.start()]), match[0]))
+            field, last = match[1], match.end()
+        pieces.extend((decimal_field(group, field, body[last:]), end, rest))
+        if end:
+            group = field = ''
+        updated = ''.join(pieces)
+        output.append(raw if updated == card else _fit_card(updated, tail, eol or '\n') + eol)
+    return ''.join(output)
 
 
 def parse_values(text,spec):

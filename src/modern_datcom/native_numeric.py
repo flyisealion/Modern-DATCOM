@@ -1,5 +1,31 @@
 """REAL literals safe for Original TOREAL and RVALUE input routines."""
 import math
+import re
+from decimal import Decimal
+
+
+_NUMBER = re.compile(r'(?P<repeat>[0-9]+\*)?(?P<base>[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+))'
+                     r'(?:[DEde](?P<power>[+-]?[0-9]+))?')
+
+
+def decimal_literal(token):
+    """Format a complete REAL token for RVALUE, preserving authored decimal digits."""
+    match = _NUMBER.fullmatch(token)
+    if not match:
+        return token
+    base = match['base']
+    power = match['power']
+    suffix = 'E' + power if power and power.lstrip('+-0') else ''
+    if '.' not in base:
+        base += '.0'
+        # TOREAL reads the integral part into a signed 32-bit INTEGER.
+        if abs(int(match['base'])) > 2147483647:
+            exact = Decimal(base + suffix)
+            base = real_literal(float(exact))
+            if Decimal(base) != exact:
+                raise ValueError('大きな整数を原版で正確に読めません。有効桁数を確認し、指数表記で入力してください。')
+            suffix = ''
+    return (match['repeat'] or '') + base + suffix
 
 
 def real_literal(value):

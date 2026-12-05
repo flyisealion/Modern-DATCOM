@@ -71,18 +71,47 @@ def smoke_aircraft(app, window, path):
     return 0 if report["passed"] else 1
 
 
+def wait_for_result(app, window):
+    end = time.monotonic() + 90
+    while window.worker is not None and window.worker.isRunning():
+        if time.monotonic() > end:
+            window.cancel_run()
+            raise TimeoutError('GUI worker smoke timeout')
+        app.processEvents()
+        QTest.qWait(10)
+    app.processEvents()
+    if window.lifecycle.state != 'RESULT_CURRENT':
+        raise AssertionError(window.status.text())
+
+
+def smoke_input(app, window, path):
+    """Verify the loaded user deck through the same GUI run action as an interactive run."""
+    path = Path(path).resolve()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    window.archive_root = path.parent / 'runs'
+    try:
+        if not window.editor.toPlainText().strip():
+            raise ValueError('入力ファイルを開けませんでした。')
+        window.start_run()
+        wait_for_result(app, window)
+        result = window.lifecycle.result
+        report = dict(passed=True, input_name=window.input_name, archive=str(result.archive),
+                      input_sha256=result.metadata['input_sha256'], input_errors=result.metadata['input_errors'],
+                      output_sha256=semantic_digest(result.output), tables=len(result.output.tables))
+    except Exception as exc:
+        report = dict(passed=False, error=str(exc))
+    write_json(path, report)
+    window.close()
+    app.processEvents()
+    return 0 if report['passed'] else 1
+
+
 def smoke_native(app, window, path, fixture_root):
     path=Path(path).resolve();path.parent.mkdir(parents=True,exist_ok=True)
     window.archive_root=path.parent/'runs';window.show();app.processEvents()
     snapshots=[];checks={}
     def wait():
-        end=time.monotonic()+90
-        while window.worker is not None and window.worker.isRunning():
-            if time.monotonic()>end:
-                window.cancel_run();raise TimeoutError('GUI worker smoke timeout')
-            app.processEvents();QTest.qWait(10)
-        app.processEvents()
-        if window.lifecycle.state!='RESULT_CURRENT':raise AssertionError(window.status.text())
+        wait_for_result(app, window)
     try:
         if window.engine is None:raise AssertionError(window.engine_label.text())
         engine=window.engine

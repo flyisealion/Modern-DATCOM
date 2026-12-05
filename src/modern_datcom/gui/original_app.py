@@ -10,7 +10,7 @@ import sys
 import threading
 
 from PySide6.QtCore import Qt, QPointF, QSignalBlocker, QStandardPaths, QThread, Signal
-from PySide6.QtGui import QColor, QFont, QFontDatabase, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QPainter, QPen, QTextCursor
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox,
     QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPlainTextEdit,
     QPushButton, QSizePolicy, QSplitter, QTabWidget, QTableWidget, QTableWidgetItem, QVBoxLayout,
@@ -27,6 +27,7 @@ from modern_datcom.build_info import display_identity, load_build_info
 from modern_datcom.native_backend import (NativeEngine, NativeRunRequest, NativeResultLifecycle,
     NativeRunResult, digest, quantity_unit, run_native, table_series, write_json)
 from modern_datcom.native_input import common_aircraft_deck
+from modern_datcom.native_cards import decimal_deck
 from modern_datcom.body_profiles import RECORD, MARKER
 
 
@@ -324,6 +325,14 @@ class OriginalWorkbench(QMainWindow):
             return RECORD.sub("",text).encode("ascii")
         return self.original_bytes if text==self.loaded_text and self.original_bytes is not None else text.encode('ascii')
 
+    def prepare_input_cards(self):
+        original = self.editor.toPlainText()
+        prepared = decimal_deck(original)
+        if prepared != original:
+            cursor = QTextCursor(self.editor.document())
+            cursor.select(QTextCursor.SelectionType.Document)
+            cursor.insertText(prepared)
+
     def load_path(self,path):
         path=Path(path)
         try:return self.load_bytes(path.read_bytes(),path.name)
@@ -351,9 +360,10 @@ class OriginalWorkbench(QMainWindow):
                 self.write_input_file(Path(path))
                 if store_points or not custom:
                     self.editor.document().setModified(False)
-            except (OSError,UnicodeError) as exc:self.report_error(str(exc))
+            except (OSError,ValueError) as exc:self.report_error(str(exc))
 
     def write_input_file(self,path):
+        self.prepare_input_cards()
         data=(self.editor.toPlainText().encode('ascii') if path.suffix.lower()=='.mdair' else self.input_bytes())
         path.write_bytes(data)
 
@@ -380,6 +390,7 @@ class OriginalWorkbench(QMainWindow):
         self.clear_views()
         try:
             if self.engine is None:raise ValueError('No selected DATCOM engine')
+            self.prepare_input_cards()
             request=NativeRunRequest(self.input_bytes(),self.engine,self.timeout.value(),self.input_name)
             request.validate()
             if any(item.blocking for item in check_deck(self.editor.toPlainText())):
@@ -599,9 +610,11 @@ def main(argv=None):
     if args.engine:window.engine=NativeEngine.external(args.engine);window.engine_changed()
     if args.input:window.load_path(args.input)
     if args.native_smoke_report:
-        from .original_smoke import smoke_aircraft, smoke_native
+        from .original_smoke import smoke_aircraft, smoke_input, smoke_native
         if args.regression_fixtures:
             return smoke_native(app,window,args.native_smoke_report,args.regression_fixtures)
+        if args.input:
+            return smoke_input(app,window,args.native_smoke_report)
         return smoke_aircraft(app,window,args.native_smoke_report)
     if args.flight_smoke_report:
         from .native_flight_smoke import smoke_flight

@@ -3,6 +3,7 @@ from collections import defaultdict
 from math import isfinite
 import re
 from .native_fields import METRES
+from .native_numeric import decimal_literal
 
 PARTS = {"body":"胴体", "wing":"主翼", "tail":"水平尾翼", "vertical":"垂直尾翼", "ventral":"腹びれ"}
 GROUPS = {"body":"BODY","wing":"WGPLNF","tail":"HTPLNF","vertical":"VTPLNF","ventral":"VFPLNF"}
@@ -24,7 +25,7 @@ def literal(value):
         raise ValueError("半角の数値を入力してください。")
     if not isfinite(float(value.replace("D","E"))) or len(value)>40:
         raise ValueError("有限の数値を40文字以内で入力してください。")
-    return value
+    return decimal_literal(value)
 
 
 def translation_edits(case, part, dx_m, dz_m):

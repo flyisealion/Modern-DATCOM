@@ -18,6 +18,7 @@ from ..native_result_labels import CATEGORIES, CATEGORY_HELP, SHORT_KINDS, WHOLE
 from ..native_section_preview import section_coordinates
 from ..native_shape_panels import display_panels
 from ..native_fields import definition, units, converted
+from ..native_cards import decimal_field
 
 _section_reader = ThreadPoolExecutor(max_workers=1, thread_name_prefix="datcom-section")
 SURFACES = {"wing":("主翼","W"), "tail":("水平尾翼","H"), "vertical":("垂直尾翼","V"), "ventral":("腹びれ","F")}
@@ -537,6 +538,9 @@ class DeckInspector(QWidget):
         text = self.editor.toPlainText()
         if not value.strip() or not value.isascii() or any(c in value for c in "$="):
             raise ValueError("ASCIIの値を入力してください。カード構造は原文で編集できます。")
+        decimal = decimal_field(field.group, field.name, value)
+        wrap = wrap or decimal != value
+        value = decimal
         start = text.rfind("\n",0,field.start)+1
         end = text.find("\n",field.end)
         prefix = text[start:field.start]

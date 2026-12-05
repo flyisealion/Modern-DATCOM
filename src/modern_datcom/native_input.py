@@ -2,6 +2,7 @@
 from __future__ import annotations
 import math
 from dataclasses import dataclass
+from .native_numeric import decimal_literal
 
 
 @dataclass(frozen=True)
@@ -15,9 +16,7 @@ def _number(value):
         return '.TRUE.' if value else '.FALSE.'
     if not isinstance(value, (int,float)) or not math.isfinite(value):
         raise ValueError('All numeric DATCOM inputs must be explicit finite numbers')
-    text=format(value,'.15g').upper()
-    if '.' not in text and 'E' not in text: text += '.0'
-    return text
+    return decimal_literal(format(value,'.15g').upper())
 
 
 def namelist(name: str, fields: dict) -> str:
