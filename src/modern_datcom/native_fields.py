@@ -29,7 +29,7 @@ PINF - 自由流の静圧
 TINF - 自由流の静温
 VINF - 自由流の速度
 GAMMA angle 飛行経路角
-WT - 機体の重量
+WT weight 飛行時の機体総重量。kg・lbmは標準重力で重量に換算します。
 LOOP - Machと高度を組み合わせる順序（1 同時、2 高度固定、3 Mach固定）
 HYPERS - 極超音速解析の選択
 STMACH - 亜音速法を使うMachの上限
@@ -313,8 +313,13 @@ def definition(field):
     return CATALOG.get(group,{}).get(field.name.split("(")[0], ("-", "定義未登録（原版の "+field.group+" 入力表を参照）"))
 
 
-def units(kind, native, length, angle):
+def units(kind, native, length, angle, weight=None):
     """Multiplier from native literal to the selected editing unit."""
+    if kind=="weight" and native in ("ft", "in", "m", "cm"):
+        from .native_weight import NEWTONS, deck_force_unit
+        source = deck_force_unit(native)
+        target = weight or source
+        return NEWTONS[source] / NEWTONS[target], target
     if kind=="angle":
         return (math.pi/180,"rad") if angle=="rad" else (1.0,"°")
     if kind in ("length","area") and native in METRES:

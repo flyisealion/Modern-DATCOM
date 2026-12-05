@@ -6,9 +6,9 @@ from tempfile import TemporaryDirectory
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 from PySide6.QtWidgets import QApplication
 
+from modern_datcom.validation.workbench_fixture import CLEAN_DECK
 from modern_datcom.body_profiles import MARKER, RECORD
 from modern_datcom.gui.original_app import OriginalWorkbench
-from modern_datcom.native_aircraft_examples import AIRCRAFT_DIR
 from modern_datcom.native_backend import NativeEngine, NativeRunRequest, run_native
 from modern_datcom.native_cards import decimal_deck, decimal_field
 from modern_datcom.native_geometry_edit import literal
@@ -61,7 +61,7 @@ class DecimalInputTests(unittest.TestCase):
     @unittest.skipUnless((ROOT / 'data/native_backend/runtime/datcom.exe').is_file()
                          and os.name == 'nt', 'Bundled Windows engine required')
     def test_reflowed_schedule_matches_explicit_native_subscripts(self):
-        template = (ROOT / AIRCRAFT_DIR / 'cessna-172s.inp').read_text('ascii')
+        template = CLEAN_DECK
         values = range(20)
         raw = ' $FLTCON NALPHA=20,ALSCHD(1)=' + ','.join(map(str, values)) + '$'
         indexed = ' $FLTCON NALPHA=20.,\n' + ',\n'.join(

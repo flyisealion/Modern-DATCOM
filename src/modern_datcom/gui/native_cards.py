@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLabel,QComboBox,
     QDialogButtonBox,QListWidget)
 from ..native_cards import SCHEMA,TITLES,CONTROLS,group_spec,field_meaning,namelist_card,control_card,insert_card
 from ..native_preview import CASE_END
+from ..native_weight import WEIGHT_CHOICES, deck_force_unit, weight_value
 from .native_input_colors import color_item,input_kind
 
 
@@ -16,7 +17,7 @@ class NativeCardsDialog(QDialog):
         self.setWindowTitle('Original DATCOM — 全入力項目・制御カード');self.resize(1100,780)
         layout=QVBoxLayout(self)
         note=QLabel('原版の23 NAMELIST・436項目を追加・上書きできます。空欄は未指定（0ではありません）。\n'
-            '入力可能と計算の適用可能範囲は別です。特殊形状・操舵面等は現在の3D表示に反映されない場合があります。\n'
+            '入力可能と計算の適用可能範囲は別です。PROPWR・JETPWR の寸法は「選択ケースへ反映」後、入力形状の3D・三面図で確認できます。\n'
             '数値はデッキ指定単位、角度は原版のdegree入力です。DERIVは出力微係数の単位のみ変更します。')
         note.setWordWrap(True);layout.addWidget(note)
         self.tabs=QTabWidget();layout.addWidget(self.tabs,1)
@@ -49,6 +50,7 @@ class NativeCardsDialog(QDialog):
         self.preview_text=QPlainTextEdit();self.preview_text.setReadOnly(True);self.preview_text.setMaximumHeight(160);layout.addWidget(self.preview_text)
         self.message=QLabel();self.message.setWordWrap(True);layout.addWidget(self.message)
         self.apply_button=QPushButton('選択ケースへ反映');self.apply_button.clicked.connect(self.apply);layout.addWidget(self.apply_button)
+        show_shape=QPushButton('入力形状を表示（3D・三面図）');show_shape.clicked.connect(inspector.show_shape);layout.addWidget(show_shape)
         close=QPushButton('閉じる');close.clicked.connect(self.close);layout.addWidget(close)
         self.group.currentIndexChanged.connect(self.reload);self.expr.valueChanged.connect(self.reload)
         self.table.itemChanged.connect(self.invalidate);self.search.textChanged.connect(self.filter)
@@ -73,7 +75,9 @@ class NativeCardsDialog(QDialog):
                             f"{spec['routine']} — datcom.f:{spec['source_line']} / 最大有効8桁")
         self.original_values={}
         with QSignalBlocker(self.table):
+            self.table.setRowCount(0)
             self.table.setRowCount(len(spec['fields']))
+            self.weight_row = None
             for row,f in enumerate(spec['fields']):
                 current=''
                 if self.case:
@@ -83,12 +87,45 @@ class NativeCardsDialog(QDialog):
                         current=', '.join(str(v) for v in numbers) if numbers and None not in numbers else matches[-1].value
                 self.original_values[f['name']]=current
                 meaning=field_meaning(name,f['name'])[1]
+                if name == 'FLTCON' and f['name'] == 'WT' and (not self.case or self.case.unit in ('m','cm','ft','in')):
+                    self.weight_row = row
+                    self.native_weight_unit = deck_force_unit(self.case.unit if self.case else 'ft')
+                    self.weight_unit = QComboBox()
+                    for label, unit in WEIGHT_CHOICES:
+                        self.weight_unit.addItem(label, unit)
+                    self.edit_weight_unit = self.native_weight_unit
+                    self.weight_unit.setCurrentIndex(self.weight_unit.findData(self.edit_weight_unit))
+                    self.table.setCellWidget(row, 1, self.weight_unit)
+                    self.weight_unit.currentIndexChanged.connect(self.change_weight_unit)
                 for col,val in enumerate((f['name'],f"{f['type']} / {f['count']}",current,meaning)):
                     item=QTableWidgetItem(val)
                     if col!=2:item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                     else:color_item(item,input_kind(name,f['name']))
                     self.table.setItem(row,col,item)
+        if self.weight_row is not None:
+            self.weight_unit.setCurrentIndex(self.weight_unit.findData(self.inspector.weight_units.value))
         self.filter();self.refresh_controls()
+
+    def change_weight_unit(self):
+        target = self.weight_unit.currentData()
+        item = self.table.item(self.weight_row, 2)
+        try:
+            updated = weight_value(item.text(), self.edit_weight_unit, target)
+            original = self.original_values['WT']
+            try:
+                original = weight_value(original, self.edit_weight_unit, target)
+            except ValueError:
+                pass  # A replacement for an invalid raw WT is still editable.
+        except ValueError as exc:
+            with QSignalBlocker(self.weight_unit):
+                self.weight_unit.setCurrentIndex(self.weight_unit.findData(self.edit_weight_unit))
+            self.invalidate()
+            self.message.setText(str(exc))
+            return
+        self.original_values['WT'] = original
+        self.edit_weight_unit = target
+        item.setText(updated)
+        self.invalidate()
 
     def filter(self,*_):
         query=self.search.text().casefold().strip()
@@ -122,6 +159,8 @@ class NativeCardsDialog(QDialog):
             if self.tabs.currentIndex()==0:
                 values={self.table.item(r,0).text():self.table.item(r,2).text() for r in range(self.table.rowCount())
                     if self.table.item(r,2).text()!=self.original_values[self.table.item(r,0).text()]}
+                if self.weight_row is not None and 'WT' in values:
+                    values['WT'] = weight_value(values['WT'], self.edit_weight_unit, self.native_weight_unit)
                 card=namelist_card(self.group_name(),values)
             else:card=control_card(self.control.currentData(),self.argument.text() if self.argument.isEnabled() else '')
             text=self.inspector.editor.toPlainText();self.prepare(insert_card(text,self.inspector.picker.currentIndex(),card),card)

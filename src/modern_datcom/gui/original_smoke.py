@@ -11,10 +11,11 @@ from .native_coefficient_table import SYMBOL, MEANING, VALUE
 from modern_datcom.native_quantity_report import quantity_report
 from modern_datcom.native_aircraft_examples import AIRCRAFT_DIR, AIRCRAFT_EXAMPLES
 from modern_datcom.native_study import BWHV
+from modern_datcom.validation.workbench_fixture import CLEAN_DECK
 
 
 def smoke_aircraft(app, window, path):
-    """Load each public example through its start-page button and run the bundled engine."""
+    """Load each public example through the Open menu and run the bundled engine."""
     path = Path(path).resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
     window.archive_root = path.parent / "runs"
@@ -23,13 +24,18 @@ def smoke_aircraft(app, window, path):
     snapshot = {}
     try:
         assert not window.editor.toPlainText()
+        assert window.tabs.currentWidget() is window.input_page
+        submenu = next(a.menu() for a in window.open_menu.actions() if a.text() == "サンプルデータ")
         for model in AIRCRAFT_EXAMPLES:
-            window.tabs.setCurrentWidget(window.start_page)
-            window.start_page.aircraft_buttons[model.filename].click()
+            assert window.sample_actions[model.filename] in submenu.actions()
+            window.sample_actions[model.filename].trigger()
             deck = (window.root / AIRCRAFT_DIR / model.filename).read_bytes()
-            assert window.input_bytes() == deck and window.lifecycle.result is None
-            assert len(window.inspector.cases) == 1
+            assert window.original_bytes == deck and window.lifecycle.result is None
             inspector = window.inspector
+            engine_input = window.input_bytes()
+            cases = len(inspector.cases)
+            assert cases == {"CH650.mdair": 4, "Me262A1a.mdair": 12}[model.filename]
+            schedule = list(inspector.cases[0].vector("FLTCON", "ALSCHD"))
             inspector.shape_mode.setCurrentIndex(1)
             app.processEvents()
             deadline = time.monotonic() + 45
@@ -42,8 +48,8 @@ def smoke_aircraft(app, window, path):
             assert inspector.shape.grab().save(str(path.parent / (Path(model.filename).stem+"-three-view.png")))
             inspector.open_projection("front")
             assert inspector.view_picker.currentData() == "front"
-            assert window.input_bytes() == deck
-            window.run_button.click()
+            assert window.input_bytes() == engine_input
+            window.run_button.trigger()
             deadline = time.monotonic() + 90
             while window.worker is not None and window.worker.isRunning():
                 if time.monotonic() > deadline:
@@ -55,16 +61,17 @@ def smoke_aircraft(app, window, path):
                 raise ValueError(window.status.text())
             table = window.current_table
             assert table.kind == "static" and table.context["configuration"] == BWHV
-            assert window.result_table.rowCount() == 5 and window.excel_button.isEnabled()
+            assert window.result_table.rowCount() == len(schedule) and window.excel_button.isEnabled()
             rows = [{k: row["values"][k]["value"] for k in ("ALPHA", "CL", "CD", "CM", "CN", "CA")}
                     for row in table.rows]
-            assert [r["ALPHA"] for r in rows] == [0, 2, 4, 6, 8]
+            assert [r["ALPHA"] for r in rows] == schedule
             assert all(isinstance(v, (int, float)) and math.isfinite(v) for r in rows for v in r.values())
-            snapshot[model.filename] = dict(input_sha256=digest(deck), rows=rows,
+            snapshot[model.filename] = dict(input_sha256=digest(deck), engine_input_sha256=digest(engine_input), cases=cases, rows=rows,
                 output_sha256=semantic_digest(window.lifecycle.result.output))
         report = dict(passed=True, snapshot=snapshot)
     except Exception as exc:
-        report = dict(passed=False, snapshot=snapshot, error=f"{type(exc).__name__}: {exc}")
+        import traceback
+        report = dict(passed=False, snapshot=snapshot, error=traceback.format_exc())
     write_json(path, report)
     window.close()
     app.processEvents()
@@ -92,12 +99,117 @@ def smoke_input(app, window, path):
     try:
         if not window.editor.toPlainText().strip():
             raise ValueError('入力ファイルを開けませんでした。')
-        window.start_run()
+        if getattr(window,"smoke_all_controls",False):
+            window.all_controls_button.trigger()
+        else:
+            window.start_run()
         wait_for_result(app, window)
         result = window.lifecycle.result
         report = dict(passed=True, input_name=window.input_name, archive=str(result.archive),
                       input_sha256=result.metadata['input_sha256'], input_errors=result.metadata['input_errors'],
                       output_sha256=semantic_digest(result.output), tables=len(result.output.tables))
+        power_views = {}
+        for index, table in enumerate(result.output.tables):
+            label = window.table_labels[index].power
+            if not label or label in power_views or table.kind != "static":
+                continue
+            node = window.result_tree.leaves[index]
+            window.result_tree.setCurrentItem(node)
+            window.quantity_picker.setCurrentText("CM")
+            window.result_table.selectRow(0)
+            app.processEvents()
+            assert label in node.text(0) and label in window.table_picker.currentText()
+            assert label in window.context_label.text() and label in window.plot.caption
+            assert window.current_table is table and window.plot.source_table is table
+            raw = table.rows[0]["values"]["CM"]["raw"].strip()
+            assert window.result_table.item(0, table.columns.index("CM")).text() == (raw or "— (blank)")
+            assert json.loads(window.details.toPlainText())["source_line"] == table.rows[0]["line"]
+            power_views[label] = dict(table=index+1, cm_printed=raw, lines=table.context.get("power_effect_lines", {}))
+        report["power_views"] = power_views
+        inspector=window.inspector
+        authored=window.input_bytes()
+        window.free_cg_button.trigger()
+        envelope=window.free_cg_window
+        rows=[i for i,(_,_,info) in enumerate(envelope.options) if "table" in info and "case_index" in info]
+        if rows:
+            index=next((i for i in rows if envelope.options[i][2]["alpha_deg"]==0),rows[0])
+            envelope.context.setCurrentIndex(index)
+            app.processEvents()
+            assert envelope.side.frame() is not None or not inspector.model_canvas.faces
+            assert envelope.options[index][2]["output_sha256"]==result.output.source_sha256
+            assert "free_np" not in envelope.result.positions
+            report["stick_free_current"] = dict(inputs=envelope.result.inputs,evidence=envelope.result.evidence,
+                actual_side_mesh=envelope.side.frame() is not None)
+        assert all("資料例" not in name and not info.get("example") for name,_,info in envelope.options)
+        manual=next(i for i,(_,_,info) in enumerate(envelope.options) if not info)
+        envelope.context.setCurrentIndex(manual)
+        assert envelope.side.frame() is None
+        assert not envelope.result.positions and not envelope.confirm.isChecked()
+        report["stick_free_conditions"] = dict(count=envelope.context.count(), manual_empty=True)
+        envelope.close()
+        rendered=[]
+        for index,case in enumerate(inspector.cases):
+            if not any(f.group in ('SYMFLP','ASYFLP') for f in case.fields):
+                continue
+            inspector.control_bar.case_picker.setCurrentIndex(index)
+            bar=inspector.control_bar
+            if not bar.device or not inspector.model_canvas.hinges:
+                continue
+            inspector.shape.resize(1420,900)
+            inspector.shape.show()
+            deadline=time.monotonic()+8
+            while inspector.profile_jobs and time.monotonic()<deadline:
+                QTest.qWait(40)
+            row=max(range(len(bar.device.angles)),key=lambda i:max(map(abs,bar.device.angles[i])))
+            bar.angles.setCurrentIndex(row)
+            assert len(inspector.model_canvas.hinges)==2
+            assert any(part==bar.device.kind for part,_ in inspector.model_canvas.faces)
+            for mode,key in enumerate(('3d','three-view')):
+                inspector.shape_mode.setCurrentIndex(mode)
+                app.processEvents()
+                assert inspector.shape.grab().save(str(path.parent/f'case-{index+1}-{bar.device.kind}-{key}.png'))
+            rendered.append(dict(case=index+1,device=bar.device.kind,angles=bar.device.angles[row]))
+        assert authored==window.input_bytes()
+        if window.fixed_stick.isChecked():
+            info = result.metadata['fixed_stick']
+            assert info['available_points'] > 0, info['reason']
+            entries = [r for r in window.all_quantities.model.rows if r.analysis_trace and r.coefficient.value is not None]
+            derivatives=[r for r in entries if r.key in ("X_NP","SM")]
+            assert len(derivatives) == 2 * info['available_points']
+            if getattr(window,"smoke_all_controls",False):
+                assert {"X_NP","SM","CM","CN","CL","CD","CA"} <= {r.key for r in entries}
+            for group in info['tables']:
+                if any(pt['x_np'] is not None for pt in group['points']):
+                    assert any(r.analysis_trace.get('reference',{}).get('control')==group['control']
+                               and group['control'] in r.condition for r in entries)
+            window.select_report_quantity(derivatives[0])
+            assert 'stencil_alpha_cm_cn' in window.details.toPlainText()
+            workbook = path.parent/'fixed-stick-results.xlsx'
+            window.export_excel_to(workbook)
+            import zipfile
+            with zipfile.ZipFile(workbook) as xlsx:
+                assert '舵固定解析' in xlsx.read('xl/workbook.xml').decode('utf8')
+                if info.get("automatic_controls"):
+                    assert '重心範囲' in xlsx.read('xl/workbook.xml').decode('utf8')
+            report['fixed_stick'] = dict(tables=info['tables'],skipped=info['skipped'],
+                        input_sha256=info['input_sha256'], raw_output_sha256=info['output_sha256'],
+                        observer_output_sha256=info['observer_output_sha256'], workbook=str(workbook))
+        if result.metadata.get("level_flight"):
+            import csv
+            import zipfile
+            flights = result.metadata["level_flight"]
+            lift_rows = [row for row in window.all_quantities.model.rows if row.key == "CL_REQUIRED"]
+            assert [row.coefficient.value for row in lift_rows] == [f["cl_required"] for f in flights]
+            window.select_report_quantity(lift_rows[0])
+            assert "weight_n" in window.details.toPlainText()
+            with (result.archive/"level-flight.csv").open(encoding="utf-8-sig", newline="") as stream:
+                assert len(list(csv.DictReader(stream))) == len(lift_rows)
+            book = window.export_excel_to(path.parent/"level-flight.xlsx")
+            with zipfile.ZipFile(path.parent/"level-flight.xlsx") as archive:
+                assert "水平飛行" in archive.read("xl/workbook.xml").decode("utf8")
+            report["level_flight"] = flights
+        if rendered:
+            report['control_previews']=rendered
     except Exception as exc:
         report = dict(passed=False, error=str(exc))
     write_json(path, report)
@@ -149,10 +261,10 @@ def smoke_native(app, window, path, fixture_root):
                 angle_row=next(i for i,f in enumerate(inspector.cases[0].fields) if f.name=='SAVSI')
                 checks['radian_display']=inspector.fields.item(angle_row,2).text().endswith(' rad')
                 checks['unit_switch_preserves_input']=window.input_bytes()==original
-                window.tabs.setCurrentIndex(1)
+                window.tabs.setCurrentWidget(window.results_page)
                 checks['shape_visible_in_results']=inspector.shape.isVisible()
                 inspector.shape.close()
-                window.open_shape.click()
+                window.open_shape.trigger()
                 checks['shape_reopened']=inspector.shape.isVisible()
                 inspector.length_units.options.actions()[0].trigger()
                 inspector.angle_units.options.actions()[0].trigger()
@@ -161,6 +273,37 @@ def smoke_native(app, window, path, fixture_root):
                 inspector.picker.setCurrentIndex(1)
                 checks['inherited_case_label']=inspector.canvas.model is None and 'SAVE' in inspector.conditions.text()
                 checks['inherited_case_clears_3d']=not inspector.model_canvas.faces
+                inspector.picker.setCurrentIndex(3)
+                prop_parts = [part for part, _ in inspector.model_canvas.faces]
+                checks['saved_propeller_and_airframe'] = ('wing' in prop_parts and 'body' in prop_parts
+                    and prop_parts.count('prop_outline') == 44 and 'jet' not in prop_parts)
+                inspector.open_projection('iso')
+                app.processEvents()
+                inspector.shape.grab().save(str(path.with_name('propeller-3d.png')))
+                inspector.picker.setCurrentIndex(4)
+                jet_parts = {part for part, _ in inspector.model_canvas.faces}
+                checks['jet_replaces_propeller'] = {'jet','jet_rim','jet_guide','wing','body'} <= jet_parts and 'prop_outline' not in jet_parts
+                inspector.shape_mode.setCurrentIndex(1)
+                app.processEvents()
+                checks['jet_orthographic_scene'] = inspector.canvas.scene is inspector.model_canvas and inspector.canvas.isVisible()
+                inspector.shape.grab().save(str(path.with_name('jet-three-view.png')))
+                inspector.open_projection('iso')
+                app.processEvents()
+                inspector.shape.grab().save(str(path.with_name('jet-3d.png')))
+                browser = inspector.geometry_browser
+                browser.select_part('jet')
+                original_jet = window.input_bytes()
+                row = browser.keys.index(('JETPWR','JEALOC'))
+                browser.table.item(row,1).setText('0.75')
+                checks['engine_component_edit'] = (browser.present and browser.effective_case.scalar('JETPWR','JEALOC')==.75
+                    and ('jet_guide' in {part for part,_ in inspector.model_canvas.faces}))
+                browser.translate('jet',.3048,0.)
+                checks['jet_inlet_outlet_move_together'] = (browser.effective_case.scalar('JETPWR','JIALOC')==1.
+                    and browser.effective_case.scalar('JETPWR','JEALOC')==1.75)
+                window.editor.undo()
+                window.editor.undo()
+                checks['engine_component_undo'] = window.input_bytes()==original_jet
+                browser.select_part('wing')
                 window.load_bytes(original,'ex3.inp')
                 inspector.picker.setCurrentIndex(0)
                 app.processEvents()
@@ -224,7 +367,7 @@ def smoke_native(app, window, path, fixture_root):
             window.table_views.setCurrentWidget(window.coefficient_list)
             checks[sample+'_input_bytes']=(result.archive/'input.inp').read_bytes()==original
             if sample=='ex3':
-                window.tabs.setCurrentIndex(1)
+                window.tabs.setCurrentWidget(window.results_page)
                 window.table_picker.setCurrentIndex(0)
                 view=window.coefficient_list
                 observed=window.current_table.rows
@@ -242,7 +385,8 @@ def smoke_native(app, window, path, fixture_root):
                 app.processEvents()
                 table=window.result_table
                 label=window.context_label
-                checks['case_label_fits_text']=abs(label.height()-label.heightForWidth(label.width()))<=2
+                checks['case_label_fits_text']=(label.height() <= label.fontMetrics().height()+2 and
+                                                 label.text() in label.toolTip())
                 checks['multiple_complete_rows_with_graph']=table.viewport().height()>=6*table.rowHeight(0)
                 window.grab().save(str(path.with_suffix('.png')))
                 with_graph=table.viewport().height()
@@ -365,12 +509,12 @@ def smoke_native(app, window, path, fixture_root):
         except ValueError:checks['stale_export_rejected']=True
         # Exercise the same lesson, graph export and design-copy actions students use.
         window.load_bytes(b'',"empty.inp")
-        window.tabs.setCurrentWidget(window.start_page)
+        window.tabs.setCurrentWidget(window.input_page)
         app.processEvents()
         window.grab().save(str(path.with_name('start.png')))
-        window.start_page.aircraft_buttons['cessna-172s.inp'].click()
-        checks['lesson_clean_case']=(len(window.inspector.cases)==1 and 'EXPR01' not in window.editor.toPlainText()
-                                     and 'cessna-172s.inp' in window.windowTitle())
+        window.sample_actions['CH650.mdair'].trigger()
+        checks['sample_menu_opened']=(len(window.inspector.cases)==4 and window.input_name=='CH650.mdair')
+        window.load_bytes(CLEAN_DECK.encode("ascii"), "study-fixture.inp")
         window.study.mode.setCurrentIndex(1)
         window.study.quantity.setCurrentText('CM')
         window.study_on_finish=True
@@ -434,7 +578,7 @@ def smoke_native(app, window, path, fixture_root):
         checks['three_view_image_transform'] = (layer.width == starting_width*1.25
               and layer.angle_deg == 32.75 and layer.in_front and window.input_bytes()==deck)
         canvas.grab().save(str(path.with_name('asymmetric-body-underlay.png')))
-        window.load_path(window.root / AIRCRAFT_DIR / 'cessna-172s.inp')
+        window.load_bytes(CLEAN_DECK.encode("ascii"), "study-fixture.inp")
         inspector.geometry_browser.select_part('body')
         stations = inspector.geometry_browser.stations
         stations.select(3)
@@ -457,7 +601,7 @@ def smoke_native(app, window, path, fixture_root):
         assert inspector.geometry_browser.commit({},authored={stations.row:custom})
         checks['flat_floor_geometry']=(5. in active_profiles(inspector.geometry_browser.case)
                                       and bool(stations.data.columns['S']) and bool(stations.data.columns['P']))
-        project=path.with_name('edited-cessna.mdair')
+        project=path.with_name('edited-body.mdair')
         window.write_input_file(project)
         window.load_path(project)
         inspector.geometry_browser.select_part('body')

@@ -103,9 +103,18 @@ class TableLabel:
     scope: str
     configuration: str
     kind: str
+    power: str = ""
 
     def caption(self, number):
-        return f"表{number}　{self.configuration}　{self.kind}"
+        return "　".join(filter(None, (f"表{number}", self.power, self.configuration, self.kind)))
+
+
+def power_label(context):
+    effects = context.get("power_effect_lines", {})
+    names = [name for key, name in (("propeller", "プロペラ"), ("jet", "ジェット")) if key in effects]
+    if names:
+        return "＋".join(names) + "動力込み（縦特性）"
+    return "基準表（動力補正の記載なし）" if context.get("power_banner_absent_in_comparison") else ""
 
 
 def result_labels(output, deck):
@@ -140,5 +149,6 @@ def result_labels(output, deck):
             scope = COMBINATION
         else:
             scope = UNCONFIRMED
-        labels.append(TableLabel(scope, configuration_label(heading), KINDS.get(table.kind,table.kind)))
+        labels.append(TableLabel(scope, configuration_label(heading), KINDS.get(table.kind,table.kind),
+                                 power_label(table.context)))
     return labels

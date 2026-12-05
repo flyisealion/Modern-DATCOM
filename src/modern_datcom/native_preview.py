@@ -69,7 +69,14 @@ class DeckCase:
             index = re.search(r"\((\d+)\)", field.name)
             start = int(index[1]) - 1 if index else 0
             try:
-                numbers = [float(v.strip().upper().replace("D", "E")) for v in field.value.split(",")]
+                numbers = []
+                for token in field.value.split(","):
+                    count, repeated, raw = token.strip().partition("*")
+                    repeat = int(count) if repeated else 1
+                    if repeat < 1 or start + len(numbers) + repeat > 400:
+                        return []
+                    value = float((raw if repeated else count).upper().replace("D", "E"))
+                    numbers.extend([value] * repeat)
             except ValueError:
                 return []
             if start < 0 or start + len(numbers) > 400:

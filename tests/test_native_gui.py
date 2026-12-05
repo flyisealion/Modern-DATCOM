@@ -94,25 +94,31 @@ class NativeGuiTests(unittest.TestCase):
 
     def test_no_automatic_sample_or_preset_fallback(self):
         self.assertEqual(self.w.editor.toPlainText(),'')
-        self.assertEqual(set(self.w.start_page.aircraft_buttons), {'cessna-172s.inp','boeing-747-100.inp'})
+        self.assertIs(self.w.tabs.currentWidget(), self.w.input_page)
+        self.assertNotIn('はじめに', [self.w.tabs.tabText(i) for i in range(self.w.tabs.count())])
+        submenu = next(a.menu() for a in self.w.open_menu.actions() if a.text()=='サンプルデータ')
+        self.assertEqual(submenu.actions(), list(self.w.sample_actions.values()))
+        self.assertEqual(set(self.w.sample_actions), {'CH650.mdair','Me262A1a.mdair'})
+        self.assertEqual(sorted(p.name for p in (ROOT/'data/native_backend/aircraft').glob('*') if p.is_file()),
+                         sorted(self.w.sample_actions))
         self.assertFalse(hasattr(self.w, 'load_selected_sample'))
         self.assertIsNone(self.w.lifecycle.result)
 
     def test_aircraft_switch_cancels_edits_or_invalidates_previous_result(self):
         from unittest.mock import patch
-        buttons = self.w.start_page.aircraft_buttons
-        buttons['cessna-172s.inp'].click()
-        self.assertIn(b'CESSNA 172S', self.w.input_bytes())
+        buttons = self.w.sample_actions
+        buttons['CH650.mdair'].trigger()
+        self.assertEqual(self.w.original_bytes, (ROOT/'data/native_backend/aircraft/CH650.mdair').read_bytes())
         self.w.editor.appendPlainText('PART')
         self.publish()
         before = self.w.input_bytes()
         with patch.object(self.w, 'confirm_replace', return_value=False):
-            buttons['boeing-747-100.inp'].click()
+            buttons['Me262A1a.mdair'].trigger()
         self.assertEqual(self.w.input_bytes(), before)
         self.assertIsNotNone(self.w.lifecycle.result)
         with patch.object(self.w, 'confirm_replace', return_value=True):
-            buttons['boeing-747-100.inp'].click()
-        self.assertIn(b'BOEING 747-100', self.w.input_bytes())
+            buttons['Me262A1a.mdair'].trigger()
+        self.assertEqual(self.w.original_bytes, (ROOT/'data/native_backend/aircraft/Me262A1a.mdair').read_bytes())
         self.assertIsNone(self.w.lifecycle.result)
         self.assertFalse(self.w.excel_button.isEnabled())
 

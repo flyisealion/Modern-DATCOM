@@ -18,6 +18,15 @@ def build_distribution(target: Path) -> int:
     from modern_datcom.native_aircraft_examples import AIRCRAFT_DIR, AIRCRAFT_EXAMPLES
     from modern_datcom.build_info import source_identity
     engine=NativeEngine.bundled(ROOT)
+    from build_fixed_stick_observer import hook_digest, build as build_observer
+    runtime = engine.executable.parent
+    manifest = runtime/'fixed-stick.json'
+    observer = runtime/'fixed-stick.exe'
+    record = json.loads(manifest.read_text(encoding='utf8')) if manifest.is_file() else {}
+    if (not observer.is_file() or record.get('executable_sha256') != sha256(observer.read_bytes()).hexdigest()
+            or record.get('baseline_executable_sha256') != engine.sha256
+            or record.get('hook_sha256') != hook_digest()):
+        build_observer('gfortran')
     target=target.resolve()
     if (target/'ModernDATCOM').exists():raise ValueError('Distribution exists; choose a new --dist directory')
     work=ROOT/'build'/('original-gui-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex[:8])
@@ -31,7 +40,6 @@ def build_distribution(target: Path) -> int:
         engine={**engine.to_dict(), 'executable':'data/native_backend/runtime/datcom.exe'},source_files={p.relative_to(ROOT).as_posix():sha256(p.read_bytes()).hexdigest()
             for p in sorted((ROOT/'src').rglob('*.py'))})
     aircraft_files = [ROOT / AIRCRAFT_DIR / model.filename for model in AIRCRAFT_EXAMPLES]
-    aircraft_files.append(ROOT / AIRCRAFT_DIR / 'sources_ja.txt')
     for file in aircraft_files:
         resources[file.relative_to(ROOT).as_posix()] = sha256(file.read_bytes()).hexdigest()
     guide_dir=ROOT/'data/gui/aircraft_input_guide'
@@ -40,7 +48,11 @@ def build_distribution(target: Path) -> int:
     for file in guide_files:
         resources[file.relative_to(ROOT).as_posix()]=sha256(file.read_bytes()).hexdigest()
     atmosphere_files=[ROOT/'data/datcom_tables/atmosphere-1962.json', ROOT/'data/method_registry/atmosphere.json',
-                      ROOT/'data/native_backend/input_catalog.json']
+                      ROOT/'data/native_backend/input_catalog.json', ROOT/'data/method_registry/native-fixed-stick.json',
+                      ROOT/'data/method_registry/booklet-a2-stick-free-cg.json',
+                      ROOT/'data/method_registry/booklet-a2-landing-flare.json',
+                      ROOT/'data/method_registry/level_flight_required_cl.json']
+    atmosphere_files.extend(ROOT/'data/avl'/name for name in ('avl352.exe','avl3.52.tgz','GPL.txt'))
     for file in atmosphere_files:
         resources[file.relative_to(ROOT).as_posix()]=sha256(file.read_bytes()).hexdigest()
     info['runtime_resources']=resources

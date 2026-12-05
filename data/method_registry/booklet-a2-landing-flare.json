@@ -1,0 +1,39 @@
+{
+  "method_id": "booklet-a2-landing-flare",
+  "status": "implemented_opt_in",
+  "aerodynamic_quantity": "forward CG limit from static pitch equilibrium at landing wing CLmax and effective elevator up-stop",
+  "source_document": "超軽量動力機の型式証明申請に基づく空力強度算定の実例",
+  "section": "別紙 A-② §§2,4,5 / A-③ §3",
+  "pages": "57–61, 69–71",
+  "figure_table": "p.58 quarter-chord ground heights, p.60 CG/elevator table, p.61 tolerance diagram",
+  "fortran_routine": null,
+  "classification": "non-DATCOM extension",
+  "equation": [
+    "CL=landing wing CLmax and L=(l_h0-l_e)/MAC",
+    "u=qh/qinf * (Sh/Sw) * ah; delta(h)=[(Cm_ac+(h-hac)*CL)/(u*(L-h)) - (alpha-epsilon_G-i'_h)]/tau",
+    "K=u*(alpha-epsilon_G-i'_h+tau*delta_up); h=(K*L+hac*CL-Cm_ac)/(CL+K)",
+    "height mode: epsilon_G=epsilon_inf * 16*hw*hh/(b_eff^2+4*(hh+hw)^2); epsilon_inf=(d_epsilon/dCL)*CL; alpha=alpha0+CL/aw"
+  ],
+  "required_inputs": [
+    "common MAC [m], wing and tail areas [m²]",
+    "landing condition/source and confirmed applicability",
+    "landing wing AC [% MAC], wing Cm at AC, wing CLmax, MAC LE to tail AC [m]",
+    "tail dynamic pressure ratio, tail-area-based ah [1/deg], tau, i'_h (down relative to wing chord positive, deg)",
+    "effective trailing-edge-up limit [negative deg], CG evaluation interval [% MAC]",
+    "either alpha_stall and ground-corrected downwash [deg], or landing alpha0, aw [1/deg], d_epsilon/dCL [deg/unit CL], two quarter-chord heights and wake width [m]"
+  ],
+  "output_quantities": [
+    "forward pre-tolerance limit [% MAC]",
+    "equilibrium curve, stop and residual",
+    "STA [m] and tolerance band when existing aft/datum criteria available"
+  ],
+  "applicability": "Conventional aft-tail static landing estimate; positive tail arm on the entire entered interval; confirmed effective elevator range and tail model; CL+K>0 and crossing inside supplied interval. Height option uses the booklet's linear lift extrapolation to wing CLmax. Input effective wake width supplied; p.58 example geometry is never assumed for real aircraft.",
+  "interpolation_method": "Closed-form inversion; plot samples the rational equilibrium function; no root extrapolation.",
+  "verification_cases": [
+    "p.60 negative elevator at h=23.8%, tabulated printed discrepancy",
+    "independently substituted dimensional pitching moment at root",
+    "p.61 tolerance widths and STA",
+    "incomplete, reversed, singular or out-of-interval input",
+    "source/frozen Qt and CH650 smoke"
+  ]
+}

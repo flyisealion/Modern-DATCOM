@@ -13,17 +13,20 @@ from PySide6.QtCore import Qt, QPointF, QSignalBlocker, QStandardPaths, QThread,
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QPainter, QPen, QTextCursor
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox,
     QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPlainTextEdit,
+    QDialog, QDialogButtonBox, QFormLayout, QLineEdit,
     QPushButton, QSizePolicy, QSplitter, QTabWidget, QTableWidget, QTableWidgetItem, QVBoxLayout,
     QWidget)
 
+from .workbench_commands import SingleLineLabel, install_commands
 from .native_views import DeckInspector, ResultTree
 from .native_coefficient_table import CoefficientList, FIELDS
 from .native_quantity_report import QuantityReportView
-from .native_study import PrecheckDialog, StartPage, StudyView
+from .native_study import PrecheckDialog, StudyView
+from ..native_aircraft_examples import AIRCRAFT_DIR
 from ..native_study import check_deck, condition, context_label
 from ..native_result_labels import WHOLE, case_label, flight_label, result_labels
 from modern_datcom.native_result_excel import export_result_excel
-from modern_datcom.build_info import display_identity, load_build_info
+from modern_datcom.build_info import load_build_info
 from modern_datcom.native_backend import (NativeEngine, NativeRunRequest, NativeResultLifecycle,
     NativeRunResult, digest, quantity_unit, run_native, table_series, write_json)
 from modern_datcom.native_input import common_aircraft_deck
@@ -41,7 +44,18 @@ class NativeWorker(QThread):
     def __init__(self, request, destination, parent=None):
         super().__init__(parent);self.request=request;self.destination=destination;self.cancel_event=threading.Event()
     def run(self):
-        try:self.completed.emit(run_native(self.request,self.destination,cancel=self.cancel_event))
+        try:
+            result=run_native(self.request,self.destination,cancel=self.cancel_event)
+            from ..native_surface_centers import collect_centers
+            try:
+                collect_centers(self.request,result,self.cancel_event)
+            except (OSError, ValueError) as exc:
+                result.metadata["surface_centers"]=dict(status="UNAVAILABLE",reason=str(exc),records=[])
+                write_json(result.archive/"run.json",result.metadata)
+            if result.successful and self.cancel_event.is_set():
+                self.failed.emit("計算を中止しました。")
+                return
+            self.completed.emit(result)
         except Exception as exc:self.failed.emit(f'{type(exc).__name__}: {exc}')
 
 
@@ -119,75 +133,43 @@ class OriginalWorkbench(QMainWindow):
         self.engine=None;self.original_bytes=None;self.loaded_text=None;self.input_name='manual.inp'
         self.current_table=None;self.last_run=None;self.pending_close=False
         self.study_on_finish=False
+        self.fixed_polar_bytes=None
+        self.min_margin_percent=0.
+        self.published_cg_m=None
+        self.free_cg_window=None
         self.setWindowTitle('Modern DATCOM — Original Digital DATCOM Workbench')
         self.resize(1220,820)
-        container=QWidget();layout=QVBoxLayout(container);self.setCentralWidget(container)
-        self.banner=QLabel('計算エンジン: Original Digital DATCOM | 入力ファイル → 原版実行 → 結果表示\n'
-            'Python版の適用範囲制限はこの実行経路に適用しません。原版の制限・警告は出力をご確認ください。')
-        self.banner.setWordWrap(True);layout.addWidget(self.banner)
-        erow=QHBoxLayout();self.engine_label=QLabel();self.engine_label.setWordWrap(True)
-        erow.addWidget(self.engine_label,1);self.engine_button=QPushButton('別のDATCOM exeを選択…')
-        self.engine_button.clicked.connect(self.choose_engine);erow.addWidget(self.engine_button)
-        bundled=QPushButton('同梱エンジンに戻す');bundled.clicked.connect(self.load_bundled_engine);erow.addWidget(bundled)
-        self.bundled_button=bundled;layout.addLayout(erow)
-        actions=QHBoxLayout()
-        self.open_button=QPushButton('入力ファイルを開く…');self.open_button.clicked.connect(self.open_deck)
-        self.save_button=QPushButton('入力を保存…');self.save_button.clicked.connect(self.save_deck)
-        self.json_button=QPushButton('既存の機体JSONから作成…');self.json_button.clicked.connect(self.open_aircraft_json)
-        self.run_button=QPushButton('Original DATCOMで計算');self.run_button.clicked.connect(self.start_run)
-        self.cancel_button=QPushButton('中止');self.cancel_button.clicked.connect(self.cancel_run);self.cancel_button.setEnabled(False)
-        for w in (self.open_button,self.save_button,self.json_button,self.run_button,self.cancel_button):actions.addWidget(w)
-        self.timeout=QDoubleSpinBox();self.timeout.setRange(1,3600);self.timeout.setValue(60);self.timeout.setSuffix(' 秒 timeout')
-        actions.addWidget(self.timeout);layout.addLayout(actions)
-        output_actions=QHBoxLayout()
-        self.export_button=QPushButton('現在の結果をCSV/JSON/raw一式で保存…')
-        self.export_button.clicked.connect(self.export_current);self.export_button.setEnabled(False);output_actions.addWidget(self.export_button)
-        layout.addLayout(output_actions)
-        self.status=QLabel('「はじめに」で機体を選ぶか、ご自身の入力ファイルを開いてください。')
-        self.status.setWordWrap(True);layout.addWidget(self.status)
-        self.tabs=QTabWidget();layout.addWidget(self.tabs,1)
+        self.tabs = QTabWidget()
+        self.tabs.setDocumentMode(True)
+        self.tabs.setUsesScrollButtons(True)
+        self.setCentralWidget(self.tabs)
         self.editor=QPlainTextEdit();self.editor.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.editor.setFont(QFont('Consolas',10));self.editor.setAccessibleName('DATCOM input deck editor')
         self.editor.setPlaceholderText('Original DATCOM input (.inp / .dat). ASCII, 原版カード形式。\n'
             '主翼・胴体・尾翼・NACA・DAMP・操舵・TRIM等のカードを編集できます。')
         self.editor.textChanged.connect(self.invalidate_input)
-        self.raw_toggle=QCheckBox('入力カード原文')
-        self.raw_toggle.setChecked(True)
-        self.raw_toggle.toggled.connect(self.editor.setVisible)
-        output_actions.addWidget(self.raw_toggle)
         self.inspector = DeckInspector(self.root, self.editor, self)
         self.precheck=PrecheckDialog(self)
-        check_button=QPushButton('計算前チェック')
-        check_button.clicked.connect(self.show_check)
-        actions.insertWidget(3,check_button)
-        self.open_shape = QPushButton('入力形状を表示')
-        self.open_shape.clicked.connect(self.inspector.show_shape)
-        output_actions.addWidget(self.open_shape)
         self._first_show = True
         input_split = QSplitter(Qt.Orientation.Horizontal)
         input_split.addWidget(self.editor)
         input_split.addWidget(self.inspector)
         input_split.setSizes([520, 640])
-        self.tabs.addTab(input_split, '1 機体入力・形状確認')
+        self.input_page = input_split
         page=QWidget();pl=QVBoxLayout(page);selectors=QHBoxLayout()
         self.table_picker=QComboBox();self.table_picker.currentIndexChanged.connect(self.select_table)
         self.table_picker.setMinimumContentsLength(28)
         self.table_picker.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.quantity_picker=QComboBox();self.quantity_picker.currentTextChanged.connect(self.select_quantity)
-        selectors.addWidget(QLabel('機体構成・出力表'));selectors.addWidget(self.table_picker,1)
-        self.excel_button=QPushButton('Excelに保存…')
-        self.excel_button.setToolTip('現在の計算の全ケース・構成・Mach・迎角の係数一覧を .xlsx に保存')
-        self.excel_button.setEnabled(False)
-        self.excel_button.clicked.connect(self.export_excel_current)
-        selectors.addWidget(self.excel_button)
+        self.table_label = QLabel('機体構成・出力表')
+        self.table_label.setBuddy(self.table_picker)
+        self.context_label = SingleLineLabel()
+        selectors.addWidget(self.table_label)
+        selectors.addWidget(self.table_picker,1)
+        selectors.addWidget(self.context_label,1)
         self.show_plot=QCheckBox('グラフを表示')
         self.show_plot.setChecked(True)
         selectors.addWidget(self.show_plot);selectors.addWidget(self.quantity_picker);pl.addLayout(selectors)
-        self.context_label=QLabel()
-        self.context_label.setTextFormat(Qt.TextFormat.PlainText)
-        self.context_label.setWordWrap(True)
-        self.context_label.setSizePolicy(QSizePolicy.Policy.Preferred,QSizePolicy.Policy.Fixed)
-        pl.addWidget(self.context_label)
         self.result_table=QTableWidget();self.result_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.result_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         rows=self.result_table.verticalHeader()
@@ -215,23 +197,28 @@ class OriginalWorkbench(QMainWindow):
         self.show_plot.toggled.connect(self.quantity_picker.setEnabled)
         self.result_tree=ResultTree(self.table_picker)
         browser=QSplitter(Qt.Orientation.Horizontal);browser.addWidget(self.result_tree);browser.addWidget(split)
-        browser.setSizes([405,745]);pl.addWidget(browser,1)
-        self.tabs.addTab(page,'2 結果・グラフ')
+        browser.setSizes([290,850]);pl.addWidget(browser,1)
+        self.results_page = page
         self.raw_output=QPlainTextEdit();self.raw_output.setReadOnly(True)
         self.raw_output.setFont(QFont('Consolas',9));self.raw_output.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
-        self.tabs.addTab(self.raw_output,'3 原文出力（全出力）')
-        self.logs=QPlainTextEdit();self.logs.setReadOnly(True);self.tabs.addTab(self.logs,'4 ログ・警告')
-        self.details=QPlainTextEdit();self.details.setReadOnly(True);self.tabs.addTab(self.details,'5 Calculation Details')
+        self.logs = QPlainTextEdit()
+        self.logs.setReadOnly(True)
+        self.details = QPlainTextEdit()
+        self.details.setReadOnly(True)
+        self.records = QTabWidget()
+        self.records.addTab(self.logs, "ログ・警告")
+        self.records.addTab(self.details, "計算の根拠")
+        self.records.addTab(self.raw_output, "原文出力")
         helptext=QPlainTextEdit();helptext.setReadOnly(True);helptext.setPlainText(
             '計算は同梱のOriginal Digital DATCOM（原本を変更せずgfortranでビルド）が実施します。\n\n'
-            '1. 「はじめに」でセスナ 172S またはボーイング 747-100 を選ぶか、自分の機体入力を開きます。\n'
+            '1. 「開く」→「サンプルデータ」で CH650 または Me262A1a を選びます。自分の機体は「入力ファイルを開く…」で読み込みます。\n'
             '2. 入力デッキで必要なカードを編集し、「Original DATCOMで計算」。\n'
             '3. 結果タブで構成・Mach・static/dynamic/downwash表とグラフを選択。\n'
-            '4. 行を選択するとCalculation Detailsで原文行・単位・状態・実行情報を確認。\n'
+            '4. 行を選び、「計算記録」→「計算の根拠」で原文行・単位・状態・実行情報を確認。\n'
             '「係数別（記号・意味）」は量・意味・DATCOM記号・計算値・単位・状態の一覧です。\n'
-            '「Excelに保存」で現在の計算の全出力表・全迎角を.xlsxへ保存します（Excelの導入は不要）。\n'
-            '「全量一覧（全条件）」では操舵増分・ヒンジ量と未出力量も検索できます。中立点・静的余裕等は追加解析が必要と表示します。\n'
-            '5. 原文出力タブには制御・トリム・PART/DUMP等の未構造化出力も全て残ります。\n'
+            'ツールバーの「Excel出力」で現在の計算の全出力表・全迎角を.xlsxへ保存します（Excelの導入は不要）。\n'
+            '「解析」→「舵固定の中立点・静的余裕を追加解析」にチェックして再計算すると、全量一覧に対象迎角の推定値が表示されます。\n'
+            '5. 「計算記録」の「原文出力」には制御・トリム・PART/DUMP等の未構造化出力も全て残ります。\n'
             '6. 入力変更・失敗・中止では以前の結果をcurrent表示しません。再計算が必要です。\n\n'
             '既存の機体JSONは単一の選択Mach、Body/Wing/HTの既存フィールドを変換します。\n'
             'VT・操舵・推進・地面効果・複数Machや高度等は、今回の版では入力デッキを直接編集してください。\n'
@@ -239,31 +226,43 @@ class OriginalWorkbench(QMainWindow):
             'NDM=利用可能なDATCOM methodなし、NA=非該当、blank=空欄。いずれも0ではありません。\n'
             'Derivativeは原文のPER DEGREE / PER RADIANを保持します。数値は原版の表示精度です。\n'
             '返り値0・END OF JOBは原版出力の完了であり、実機精度や配布expectedとの一致を保証しません。\n'
-            '原版が印字しない内部値は取得できません。計算式のPython再実装や係数補正は行いません。\n'
-            '実機サンプルの近似箇所と寸法の出典は「はじめに」で確認できます。')
-        self.tabs.addTab(helptext,'使い方・範囲')
-        self.study=StudyView(self,NativePlot)
-        self.tabs.addTab(self.study,'縦安定・設計比較')
-        self.start_page=StartPage(self)
-        self.tabs.addTab(self.start_page,'はじめに')
-        def show_work_tools(index):
-            working=self.tabs.widget(index) is not self.start_page
-            for row in (actions,output_actions,erow):
-                for i in range(row.count()):
-                    widget=row.itemAt(i).widget()
-                    if widget:widget.setVisible(working)
-            self.status.setVisible(working)
-        self.tabs.currentChanged.connect(show_work_tools)
-        self.tabs.setCurrentWidget(self.start_page)
-        self.build_info=load_build_info(self.root)
-        self.statusBar().showMessage(display_identity(self.build_info))
+            '推進装置や操舵面を含むサンプルでは、入力画面でケースごとの設定を確認できます。')
+        self.study = StudyView(self, NativePlot)
+        for widget, caption in ((self.input_page, '機体入力・形状'),
+                (self.results_page, '結果・グラフ'), (self.study, '縦安定・設計比較'),
+                (self.records, '計算記録')):
+            self.tabs.addTab(widget, caption)
+        self.build_info = load_build_info(self.root)
+        install_commands(self, helptext)
         self.load_bundled_engine()
+        if self.engine is not None:
+            self.status.setText('機体を選ぶか、入力ファイルを開いてください。')
+
+    def show_free_cg(self):
+        from .stick_free_cg import StickFreeWindow
+        if self.free_cg_window is None:
+            self.free_cg_window=StickFreeWindow(self)
+            if self.lifecycle.state=="RESULT_CURRENT":
+                result=self.lifecycle.result
+                self.free_cg_window.bind(result.output,self.table_labels,result.metadata.get("surface_centers"))
+        self.free_cg_window.show()
+        self.free_cg_window.raise_()
+        self.free_cg_window.activateWindow()
+
+    def show_result_tree(self, visible):
+        self.result_tree.setVisible(visible)
+        self.context_label.setVisible(visible)
+        self.table_picker.setVisible(not visible)
+        self.table_label.setVisible(not visible)
 
     def clear_views(self):
+        if self.free_cg_window is not None:
+            self.free_cg_window.bind(None, [])
         self.study.bind(None,"")
         self.table_labels = []
         self.result_tree.reset_tables();self.current_table=None;self.context_label.clear()
         self.context_label.setToolTip("")
+        self.table_picker.setToolTip("")
         self.coefficient_list.bind(None)
         self.all_quantities.bind(None)
         self.table_picker.clear();self.quantity_picker.clear();self.result_table.clear();self.result_table.setRowCount(0)
@@ -279,12 +278,14 @@ class OriginalWorkbench(QMainWindow):
         except (OSError,ValueError,KeyError) as exc:
             self.engine=None;self.invalidate_input()
             self.engine_label.setText('同梱エンジン未準備: '+str(exc));self.run_button.setEnabled(False)
+            self.all_controls_button.setEnabled(False)
             return
         self.engine_changed()
 
     def engine_changed(self):
         self.invalidate_input();self.engine_label.setText(self.engine.label+' | SHA256 '+self.engine.sha256[:16])
         self.run_button.setEnabled(True)
+        self.all_controls_button.setEnabled(True)
 
     def choose_engine(self):
         path,_=QFileDialog.getOpenFileName(self,'Original DATCOM executable',str(self.root),'Executable (*.exe)')
@@ -294,6 +295,7 @@ class OriginalWorkbench(QMainWindow):
 
     def load_bytes(self, data, name='manual.inp'):
         self.study_on_finish=False
+        self.set_fixed_polar(None)
         self.inspector.canvas.images.clear()
         self.inspector.canvas.images_changed.emit()
         self.inspector.canvas.update()
@@ -305,7 +307,7 @@ class OriginalWorkbench(QMainWindow):
         self.original_bytes=bytes(data);self.input_name=name
         self.setWindowTitle(f'Modern DATCOM — {name} — Original Digital DATCOM Workbench')
         self.editor.setPlainText(text);self.loaded_text=self.editor.toPlainText()
-        self.tabs.setCurrentIndex(0)
+        self.tabs.setCurrentWidget(self.input_page)
         if self.isVisible():self.inspector.shape.show()
         return True
 
@@ -344,6 +346,28 @@ class OriginalWorkbench(QMainWindow):
         path,_=QFileDialog.getOpenFileName(self,'機体入力を開く',str(self.root),'機体入力 (*.mdair *.inp *.INP *.dat *.dcm *.txt);;All files (*)')
         if path and self.confirm_replace():self.load_path(path)
 
+    def open_sample(self, model):
+        if not self.confirm_replace():
+            return
+        try:
+            data = (self.root / AIRCRAFT_DIR / model.filename).read_bytes()
+        except OSError as exc:
+            QMessageBox.warning(self, model.title, f"サンプルを開けません。\n{exc}")
+            return
+        if self.load_bytes(data, model.filename):
+            self.raw_toggle.setChecked(False)
+            self.study.mode.setCurrentIndex(0)
+            self.status.setText(f"{model.filename} を開きました。飛行条件を確認して「計算」を押してください。")
+
+    def new_design(self):
+        if self.confirm_replace():
+            self.load_bytes(b"DIM M\nCASEID STUDENT AIRCRAFT\nNEXT CASE\n","student-aircraft.inp")
+            self.raw_toggle.setChecked(False)
+            self.study_on_finish=True
+            self.study.mode.setCurrentIndex(0)
+            self.inspector.show_shape()
+            self.status.setText("新規機体（m）。部品を選んで寸法を入力し、飛行条件を設定してください。")
+
     def save_deck(self):
         custom = MARKER in self.editor.toPlainText()
         native = 'Original DATCOM 入力 (*.inp)'
@@ -380,18 +404,104 @@ class OriginalWorkbench(QMainWindow):
     def report_error(self, message):
         self.invalidate_input();self.lifecycle.state='INPUT_INVALID';self.status.setText('INPUT_INVALID — '+message)
 
+    def set_fixed_polar(self, path):
+        if path is None:
+            if self.fixed_polar_bytes is None:
+                return
+            self.fixed_polar_bytes=None
+            self.polar_button.setTitle("固定舵角ポーラ CSV")
+            self.polar_button.setToolTip("")
+        else:
+            self.fixed_polar_bytes=Path(path).read_bytes()
+            self.fixed_stick.setChecked(True)
+            self.polar_button.setTitle("固定舵角ポーラ CSV（選択中）")
+            self.polar_button.setToolTip(str(path))
+        self.invalidate_input()
+
+    def choose_fixed_polar(self):
+        path,_=QFileDialog.getOpenFileName(self,"固定舵角の全機 CM・CN",filter="CSV (*.csv)")
+        if path:
+            try:
+                self.set_fixed_polar(path)
+            except OSError as exc:
+                self.set_fixed_polar(None)
+                QMessageBox.warning(self,"読み込み失敗",str(exc))
+
+    def save_polar_template(self):
+        from ..native_control_polar import template
+        result=self.lifecycle.result
+        analysis=result.metadata.get("fixed_stick") if result else None
+        try:
+            if not analysis:
+                raise ValueError("操舵中立の全機ケースを含む入力で、舵固定追加解析を選んで計算してください。")
+            content=template(analysis)
+            path,_=QFileDialog.getSaveFileName(self,"全機ポーラの雛形を保存","fixed-control-polar.csv","CSV (*.csv)")
+            if path:
+                Path(path).write_bytes(content)
+        except (OSError,ValueError) as exc:
+            QMessageBox.warning(self,"固定舵角ポーラ",str(exc))
+
     def set_running(self, running):
+        self.cg_button.setEnabled(not running)
+        self.all_controls_button.setEnabled(not running and self.engine is not None)
         self.run_button.setEnabled(not running and self.engine is not None);self.cancel_button.setEnabled(running)
-        for widget in (self.engine_button,self.bundled_button,self.open_button,self.start_page,self.json_button,self.timeout):
+        for widget in (self.engine_button,self.bundled_button,self.open_tool,self.open_menu.menuAction(),self.open_button,
+                       *self.sample_actions.values(),self.new_action,self.json_button,self.timeout,self.fixed_stick,self.polar_button):
             widget.setEnabled(not running)
 
-    def start_run(self):
+    def run_all_controls(self):
+        self.fixed_stick.setChecked(True)
+        self.start_run(automatic_controls=True)
+
+    def edit_cg_limits(self):
+        dialog=QDialog(self)
+        dialog.setWindowTitle("舵角別の全機解析 ｜ 重心範囲の条件")
+        form=QFormLayout(dialog)
+        margin=QDoubleSpinBox()
+        margin.setRange(0,1000)
+        margin.setDecimals(3)
+        margin.setValue(self.min_margin_percent)
+        form.addRow("要求する最小静的余裕 [% MAC]",margin)
+        form.addRow(QLabel("0%は中立の境界を含みます。昇降舵は入力した舵角の範囲で評価します。"))
+        forward,aft=QLineEdit(),QLineEdit()
+        for i,field in enumerate((forward,aft)):
+            field.setPlaceholderText("任意")
+            if self.published_cg_m is not None:
+                field.setText(str(self.published_cg_m[i]))
+        form.addRow("飛行規程の前限 [m]",forward)
+        form.addRow("飛行規程の後限 [m]",aft)
+        form.addRow(QLabel("両方空欄なら空力制約のみ。入力する場合は、対象重量・形態で有効な値を\n"
+                           "機体入力と同じ原点・後方正の m に換算してください。全ケースに適用します。"))
+        buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Ok|QDialogButtonBox.StandardButton.Cancel)
+        form.addRow(buttons)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        while dialog.exec()==QDialog.DialogCode.Accepted:
+            import math
+            entries=[f.text().strip() for f in (forward,aft)]
+            try:
+                bounds=tuple(map(float,entries)) if any(entries) else None
+                if bounds and (not all(map(math.isfinite,bounds)) or bounds[0]>bounds[1]):
+                    raise ValueError
+            except ValueError:
+                QMessageBox.warning(self,"重心範囲","有限の前限・後限を順番に両方入力するか、両方を空欄にしてください。")
+                continue
+            if (margin.value(), bounds) != (self.min_margin_percent,self.published_cg_m):
+                self.min_margin_percent,self.published_cg_m=margin.value(),bounds
+                self.invalidate_input()
+            break
+
+    def start_run(self, *, automatic_controls=False):
         if self.worker is not None and self.worker.isRunning():return
         self.clear_views()
         try:
             if self.engine is None:raise ValueError('No selected DATCOM engine')
             self.prepare_input_cards()
-            request=NativeRunRequest(self.input_bytes(),self.engine,self.timeout.value(),self.input_name)
+            request=NativeRunRequest(self.input_bytes(),self.engine,self.timeout.value(),self.input_name,
+                                     fixed_stick=self.fixed_stick.isChecked(),
+                                     fixed_control_csv=self.fixed_polar_bytes if self.fixed_stick.isChecked() and not automatic_controls else None,
+                                     automatic_controls=automatic_controls,min_margin_percent=self.min_margin_percent,
+                                     published_cg_m=self.published_cg_m)
             request.validate()
             if any(item.blocking for item in check_deck(self.editor.toPlainText())):
                 self.report_error('計算前チェックの「修正が必要」を確認してください。')
@@ -418,30 +528,55 @@ class OriginalWorkbench(QMainWindow):
             (result.archive/'stderr.log').read_text(encoding='utf8',errors='replace'))
         raw=result.archive/'datcom.out'
         if raw.is_file():self.raw_output.setPlainText(raw.read_text(encoding='ascii',errors='replace'))
-        self.status.setText(self.lifecycle.state+' — '+result.reason+' | '+str(result.archive))
-        if not current:self.tabs.setCurrentWidget(self.logs);return
+        if current:
+            note = '原版の入力エラーがあります。ログ・警告を確認してください。' if result.metadata.get('input_errors') else '原版出力を読み込みました。'
+            self.status.setText(f'計算完了　出力表 {len(result.output.tables)} 件　{note}')
+        else:
+            self.status.setText(self.lifecycle.state + ' — ' + result.reason + ' ｜ ' + str(result.archive))
+        if not current:
+            self.records.setCurrentWidget(self.logs)
+            self.tabs.setCurrentWidget(self.records)
+            return
         self.export_button.setEnabled(True)
         self.excel_button.setEnabled(True)
         deck = self.editor.toPlainText()
         tables = result.output.tables
         self.table_labels = result_labels(result.output, deck)
-        self.all_quantities.bind(result.output, self.table_labels)
+        input_groups = {field.group for case in self.inspector.cases for field in case.fields}
+        for group, key, name in (("PROPWR", "propeller", "プロペラ"), ("JETPWR", "jet", "ジェット")):
+            count = sum(t.kind == "static" and key in t.context.get("power_effect_lines", {}) for t in tables)
+            if count or group in input_groups:
+                message = f"静特性 {count} 表" if count else "原版に動力込みの静特性表なし"
+                self.status.setText(f"{self.status.text()} ｜ {name}：{message}")
+        if self.free_cg_window is not None:
+            self.free_cg_window.bind(result.output,self.table_labels,result.metadata.get("surface_centers"))
+        analysis = result.metadata.get("fixed_stick")
+        self.all_quantities.bind(result.output, self.table_labels, analysis, result.metadata.get('level_flight', ()))
+        if analysis:
+            self.status.setText(self.status.text() + " ｜ 舵固定解析 " + analysis["reason"])
+        self.status.setToolTip(self.status.text() + '\n' + result.reason + '\n' + str(result.archive))
         self.study.bind(result,deck)
         with QSignalBlocker(self.table_picker):
             for i, (table, label) in enumerate(zip(tables, self.table_labels)):
                 self.table_picker.addItem(f'{label.scope} ｜ {label.caption(i+1)} ｜ {flight_label(table)}', i)
                 original = f"{table.context.get('case_id') or ''}\n{table.context.get('configuration') or ''}　{table.kind}"
+                for line in table.context.get("power_effect_lines", {}).values():
+                    original += f"\n原文 {line} 行　{result.output.raw_lines[line-1].strip()}"
                 self.table_picker.setItemData(i, original, Qt.ItemDataRole.ToolTipRole)
             if tables:
                 first_flight = condition(tables[0])
                 whole = [i for i,t in enumerate(tables) if self.table_labels[i].scope == WHOLE
                          and t.kind == "static" and condition(t) == first_flight]
-                self.table_picker.setCurrentIndex(whole[0] if len(whole) == 1 else 0)
+                powered = [i for i in whole if tables[i].context.get("power_effect_lines")]
+                preferred = powered if len(powered) == 1 else whole
+                self.table_picker.setCurrentIndex(preferred[0] if len(preferred) == 1 else 0)
         self.result_tree.populate(tables, self.table_labels)
         self.select_table(self.table_picker.currentIndex())
-        if not result.output.tables:
+        if analysis or not result.output.tables:
             self.table_views.setCurrentWidget(self.all_quantities)
-        self.tabs.setCurrentIndex(1)
+            if analysis and analysis.get("available_points"):
+                self.all_quantities.search.setText("舵固定追加解析")
+        self.tabs.setCurrentWidget(self.results_page)
         if self.study_on_finish:self.tabs.setCurrentWidget(self.study)
 
     def worker_failed(self,message):
@@ -483,9 +618,15 @@ class OriginalWorkbench(QMainWindow):
             return
         label = self.table_labels[index]
         units = {'per_degree': '微係数の単位：1/度', 'per_radian': '微係数の単位：1/rad'}
-        self.context_label.setText(' ｜ '.join(filter(None, (label.scope, label.kind, context_label(table),
+        flight = next((f for f in self.lifecycle.result.metadata.get("level_flight", ())
+                       if index + 1 in f["tables"]), None)
+        required = ("水平飛行 必要CL " + (format(flight["cl_required"], ".6g") if flight["cl_required"] is not None
+                    else flight["status"])) if flight else ""
+        self.context_label.setText(' ｜ '.join(filter(None, (required, label.scope, label.kind, context_label(table),
             case_label(table.context.get('case_id')), units.get(table.context.get('derivative_units'))))))
-        self.context_label.setToolTip(self.table_picker.itemData(index, Qt.ItemDataRole.ToolTipRole))
+        description = self.context_label.text() + '\n' + self.table_picker.itemData(index, Qt.ItemDataRole.ToolTipRole)
+        self.context_label.setToolTip(description)
+        self.table_picker.setToolTip(description)
 
     def switch_result_view(self, index):
         if self.table_views.widget(index) is self.all_quantities:
@@ -529,14 +670,16 @@ class OriginalWorkbench(QMainWindow):
         if result is None:
             return
         line=entry.coefficient.source_line
-        if entry.table_number.isdigit():
+        if entry.table_number.isdigit() and not entry.analysis_trace:
             self.plot.bind(result.output.tables[int(entry.table_number)-1], entry.key)
         else:
             self.plot.bind()
         self.details.setPlainText(json.dumps(dict(quantity=asdict(entry),
             original_output_line=result.output.raw_lines[line-1] if line else None,
             input_sha256=result.metadata.get('input_sha256'), output_sha256=result.output.source_sha256,
-            verification='Observed printed quantity only; no inferred derivatives or neutral point'),
+            verification=('重量・静圧・基準面積をSI単位にそろえた1 g水平飛行の要求値。根拠と原版印字は詳細欄に記録。' if entry.key == 'CL_REQUIRED' else
+                          '追加解析。原版の基準出力を照合。各操舵条件の出典・仮定は reference を参照。実機精度は未検証。' if entry.analysis_trace
+                          else 'See native output status and original printed field.')),
             ensure_ascii=False,indent=2))
 
     def export_to(self,parent):
@@ -589,6 +732,7 @@ class OriginalWorkbench(QMainWindow):
         if self.worker is not None and self.worker.isRunning():
             self.pending_close=True;self.cancel_run();event.ignore();return
         self.inspector.shape.close()
+        if self.free_cg_window is not None:self.free_cg_window.close()
         event.accept()
 
 
@@ -598,6 +742,9 @@ def main(argv=None):
     parser.add_argument('--engine',type=Path,help='Explicit external executable (not authenticated as bundled)')
     parser.add_argument('--archive-root',type=Path)
     parser.add_argument('--native-smoke-report',type=Path)
+    parser.add_argument('--fixed-stick',action='store_true',help='Evaluate whole-aircraft NP/SM at each supported fixed control angle')
+    parser.add_argument('--fixed-control-polar',type=Path,help='Supply whole-aircraft fixed-control CM/CN from a matching CSV template')
+    parser.add_argument('--all-controls',action='store_true',help='Test the one-click automatic whole-aircraft control calculation')
     parser.add_argument('--regression-fixtures',type=Path,
                         help='Developer smoke only: repository containing the original regression inputs')
     parser.add_argument('--flight-smoke-report',type=Path)
@@ -607,8 +754,15 @@ def main(argv=None):
     app.setOrganizationName('ModernDATCOM')
     app.setFont(QFont('Meiryo UI',10))
     window=OriginalWorkbench(archive_root=args.archive_root)
+    window.smoke_all_controls=args.all_controls
     if args.engine:window.engine=NativeEngine.external(args.engine);window.engine_changed()
     if args.input:window.load_path(args.input)
+    if args.fixed_stick:window.fixed_stick.setChecked(True)
+    if args.fixed_control_polar:
+        try:
+            window.set_fixed_polar(args.fixed_control_polar)
+        except OSError as exc:
+            parser.error(str(exc))
     if args.native_smoke_report:
         from .original_smoke import smoke_aircraft, smoke_input, smoke_native
         if args.regression_fixtures:

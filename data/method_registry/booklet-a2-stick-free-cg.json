@@ -1,0 +1,69 @@
+{
+  "method_id": "booklet-a2-stick-free-cg",
+  "status": "implemented_opt_in",
+  "classification": "non-DATCOM literature design estimate",
+  "source": "超軽量動力機の型式証明申請に基づく空力強度算定の実例, 別紙A-②/A-③",
+  "pages": "54–61, 65–68",
+  "figure": "p.61 重心制限範囲の設定",
+  "datcom_section": null,
+  "fortran_routine": null,
+  "optional_native_surface_centers": {
+    "source": "USAF Stability and Control DATCOM §4.1.4.2; Digital DATCOM Vol I Appendix C, A/AHT and C/CHT arrays",
+    "routines": "CMALPH F4860–4965, M31O37 F20312, M33O41 F20393, SYNDIM F38215–38221, DUMPRT F8627–8635",
+    "quantity": "Isolated neutral linear wing and horizontal-tail aerodynamic centers, aft-positive on the raw SYNTHS datum",
+    "conversion": "Xac_m = (Xroot + (SSPN-SSPNE)*tan(LE))*input_unit_m + C6*exposed_root_chord_ft*0.3048. Wing field = 100*(Xac_w-LEMAC)/MAC. Tail field = Xac_h-LEMAC.",
+    "inputs": "Same case and flight block, native DUMP C(6) or CHT(6), A/AHT(10) in ft and (62) dimensionless. Root origins are SYNTHS.XW and XH.",
+    "range": "Reviewed independent straight taper, known wing MAC, zero root incidence, unit scale, 0 <= M <= 0.6. Baseline isolated surfaces at neutral controls. No landing-specific, installed or vertical-surface AC.",
+    "interpolation": "Performed internally by the original engine; use printed DUMP precision for the datum conversion.",
+    "verification": "Original ex3 clean component tables, swept wing and horizontal-tail verification; independent case, unit, datum and GUI regressions."
+  },
+  "interpolation": "none; optional same-case, same-condition, same-alpha printed Q/QINF and D(EPSLON)/D(ALPHA)",
+  "quantities": [
+    "stick-free neutral point",
+    "estimated aft CG limit",
+    "tolerance-adjusted forward/aft limits"
+  ],
+  "required_inputs": {
+    "neutral": [
+      "mac [m]",
+      "wing MAC LE to tail AC [m]",
+      "wing AC [% MAC]",
+      "wing and tail areas [m²]",
+      "wing and tail slopes on own areas [1/deg]",
+      "tail/free-stream dynamic pressure ratio",
+      "downwash gradient",
+      "elevator effectiveness",
+      "hinge derivatives Chα and Chδ per degree on common hinge basis",
+      "linear/reversible assumption confirmation and flight condition"
+    ],
+    "aft": [
+      "free neutral point",
+      "explicit reserve [% MAC]"
+    ],
+    "range": [
+      "aft",
+      "documented pre-tolerance forward limit [% MAC]",
+      "one-side tolerance [% of final width]"
+    ],
+    "station": [
+      "wing MAC LE STA [m], same aft-positive datum as 3D model"
+    ]
+  },
+  "equations": [
+    "R=eta*(ah/aw)*(Sh/Sw)*(1-deps)",
+    "F=1-tau*Cha/Chd",
+    "L=arm/mac",
+    "hn_free=(hac+R*F*L)/(1+R*F), hac/hn in MAC fractions",
+    "aft_pct=100*hn_free-reserve_pct",
+    "inner_width=(aft_pct-forward_pct)/(1+2*t), t=tolerance/100",
+    "setback=t*inner_width, each end"
+  ],
+  "source_decision": "Use F in numerator and denominator, consistent with the preceding stability relation and p.59; p.68 numerator omits F in print.",
+  "applicability": "Conventional aft tail in linear flow, freely floating reversible elevator with negligible friction, tab/spring effects; restricted 0≤F≤1, positive tail effectiveness, restoring Chδ<0, 0≤deps<1. No general airworthiness envelope.",
+  "verification_cases": [
+    "booklet rounded versus unrounded pp.59,61",
+    "F limits, pitch-control sign and singular cases",
+    "side projection +X aft, metre datum, conditional overlays and stale invalidation"
+  ],
+  "verification_status": "Published example and software regression; aircraft-specific predictions require independent substantiation."
+}

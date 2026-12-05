@@ -11,13 +11,17 @@ from .orthographic_views import AircraftThreeView
 from .projection_images import ProjectionImageDialog
 from .shape_3d import AircraftModelCanvas, VIEW_NAMES
 from .geometry_browser import GeometryBrowser
+from .control_surface_editor import ControlsBar
 from .native_input_colors import InputKind, color_editor, color_item, edit_text, highlight_deck, input_kind, input_legend
 from ..native_preview import PLAN, naca_card, read_cases
+from ..native_propulsion_preview import PropulsionPreview, powered_case, propulsion_preview
 from ..native_study import condition
 from ..native_result_labels import CATEGORIES, CATEGORY_HELP, SHORT_KINDS, WHOLE, case_label, flight_label
 from ..native_section_preview import section_coordinates
 from ..native_shape_panels import display_panels
-from ..native_fields import definition, units, converted
+from ..control_surface import NAMES as DEVICE_NAMES, host as control_host
+from ..native_fields import definition, units, converted, METRES
+from ..native_weight import WEIGHT_CHOICES, deck_force_unit, weight_value
 from ..native_cards import decimal_field, next_array_field
 
 _section_reader = ThreadPoolExecutor(max_workers=1, thread_name_prefix="datcom-section")
@@ -56,6 +60,7 @@ class DeckInspector(QWidget):
         self.profile_codes = {}
         self.profiles = {}
         self.profile_status = ""
+        self.propulsion = PropulsionPreview()
         self.profile_timer = QTimer(self)
         self.profile_timer.setInterval(60)
         self.profile_timer.timeout.connect(self.poll_profiles)
@@ -79,6 +84,8 @@ class DeckInspector(QWidget):
         self.shape_case.setWordWrap(True)
         self.shape_case.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         sl.addWidget(self.shape_case)
+        self.control_bar=ControlsBar(self)
+        sl.addWidget(self.control_bar)
         bar = QHBoxLayout()
         sl.addLayout(bar)
         self.shape_mode = QComboBox()
@@ -94,7 +101,7 @@ class DeckInspector(QWidget):
         self.drag_mode = QComboBox()
         self.drag_mode.setAccessibleName("3Dドラッグ操作")
         for label,mode in (("視点を回転","rotate"),("部品移動：前後・上下","xz"),
-                           ("部品移動：前後 X","x"),("部品移動：上下 Z","z")):
+                           ("部品移動：前後 X","x"),("部品移動：上下 Z","z"),("推進系移動：左右 Y","y")):
             self.drag_mode.addItem(label,mode)
         bar.addWidget(self.drag_mode)
         reset = QPushButton("全体表示に戻す")
@@ -139,6 +146,7 @@ class DeckInspector(QWidget):
         self.geometry_browser = GeometryBrowser(self)
         self.model_canvas.part_selected.connect(self.geometry_browser.select_part)
         self.model_canvas.translated.connect(self.geometry_browser.translate)
+        self.model_canvas.lateral_translated.connect(lambda part,dy:self.geometry_browser.translate(part,0.,0.,dy))
         self.model_canvas.move_notice.connect(self.geometry_browser.note.setText)
         split = QSplitter(Qt.Orientation.Horizontal)
         split.addWidget(self.geometry_browser)
@@ -199,6 +207,11 @@ class DeckInspector(QWidget):
         self.angle_units.options.triggered.connect(self.geometry_browser.refresh)
         bar.addWidget(self.length_units)
         bar.addWidget(self.angle_units)
+        self.weight_units = UnitButton('重量', WEIGHT_CHOICES, self.refresh_fields)
+        bar.addWidget(self.weight_units)
+        self.weight_button = QPushButton('機体重量を設定…')
+        self.weight_button.clicked.connect(self.show_weight)
+        bar.addWidget(self.weight_button)
         self.flight_button = QPushButton('速度・高度 → Mach / Re')
         self.flight_button.clicked.connect(self.show_flight)
         bar.addWidget(self.flight_button)
@@ -234,6 +247,20 @@ class DeckInspector(QWidget):
             self.flight_dialog = NativeFlightDialog(self)
         self.flight_dialog.show()
         self.flight_dialog.raise_()
+
+    def show_weight(self):
+        self.show_cards()
+        dialog = self.cards_dialog
+        dialog.tabs.setCurrentIndex(0)
+        dialog.group.setCurrentIndex(dialog.group.findData('FLTCON'))
+        dialog.search.setText('WT')
+        if dialog.weight_row is None:
+            dialog.message.setText('DIM を M、CM、FT、IN のいずれかに設定してください。')
+            return
+        dialog.weight_unit.setCurrentIndex(dialog.weight_unit.findData(self.weight_units.value))
+        row = dialog.weight_row
+        dialog.table.setCurrentCell(row, 2)
+        dialog.table.editItem(dialog.table.item(row, 2))
 
     def show_cards(self):
         from .native_cards import NativeCardsDialog
@@ -276,7 +303,7 @@ class DeckInspector(QWidget):
                     self.page.setCurrentIndex(i)
                     self.explain(key)
                     break
-        self.window().tabs.setCurrentIndex(0)
+        self.window().tabs.setCurrentWidget(self.window().input_page)
         self.input_tabs.setCurrentIndex(1)
         self.window().raise_()
         self.window().activateWindow()
@@ -319,12 +346,15 @@ class DeckInspector(QWidget):
 
     def show_case(self,index):
         case = self.cases[index] if 0<=index<len(self.cases) else None
+        self.control_bar.bind(case,index)
         self.show_airfoil()
         self.refresh_fields()
         explicit_body = case and any(f.group=="BODY" for f in case.fields)
-        model = case.preview() if case and (not case.inherited or (case.saved_body and explicit_body)) else None
+        display_case, group = powered_case(self.cases, index)
+        self.propulsion = propulsion_preview(display_case, group)
+        model = display_case.preview() if case and (group or not case.inherited or (case.saved_body and explicit_body)) else None
         self.preview_model = model
-        self.update_profiles(case, model)
+        self.update_profiles(display_case, model)
         self.geometry_browser.bind(case)
         self.explain(self.guide_key)
         if case is None:
@@ -339,6 +369,8 @@ class DeckInspector(QWidget):
             return ", ".join(str(v) for v in values) or "このケースに明示なし"
         info = f"Mach  {schedule('MACH','NMACH')}　｜　迎角 [°]  {schedule('ALSCHD','NALPHA')}"
         inheritance = "　｜　SAVE：胴体の継承入力にこのケースの変更を反映。" if model else "　｜　SAVE：継承元の形状を確認してください。"
+        if case.inherited and group:
+            inheritance = "　｜　SAVE：同じ単位の継承形状と、このケースの推進系を表示。"
         self.conditions.setText(info + (inheritance if case.inherited else f"　｜　入力長さ {case.unit}"))
         detail = ""
         if model and explicit_body:
@@ -427,8 +459,19 @@ class DeckInspector(QWidget):
         if twists:
             labels.append("翼端ねじり " + "、".join(f"{SURFACES[p][0]} {a:g}°" for p,a in twists.items())
                           + "（表示は1/4翼弦まわり・翼幅方向に線形）")
-        self.model_canvas.set_model(self.preview_model, profiles, self.shape_panels)
-        self.profile_status = " / ".join([*labels, *self.panel_notices, "翼型未指定・未対応は基準面。"])
+        control=None
+        device=self.control_bar.device
+        row=self.control_bar.angles.currentIndex()
+        if device and row>=0:
+            case=self.cases[self.control_bar.bound_index]
+            if any(p.part==control_host(device.kind) for p in self.shape_panels):
+                control=(device,METRES[case.unit],row)
+                labels.append(f"{DEVICE_NAMES[device.kind]} {device.angle_label(row)}")
+                labels.append("破線：ヒンジ線／後縁下げが正")
+            else:
+                labels.append(f"{DEVICE_NAMES[device.kind]}未描画：取付位置や翼形状を確認してください。")
+        self.model_canvas.set_model(self.preview_model, profiles, self.shape_panels, control, self.propulsion)
+        self.profile_status = " / ".join([*self.propulsion.notices, *labels, *self.panel_notices, "翼型未指定・未対応は基準面。"])
         self.switch_view(self.shape_mode.currentIndex())
         if self.profile_jobs:
             self.profile_timer.start()
@@ -487,7 +530,7 @@ class DeckInspector(QWidget):
 
     def field_display(self,case,field):
         kind, meaning = definition(field)
-        factor, unit = units(kind,case.unit,self.length_units.value,self.angle_units.value)
+        factor, unit = units(kind,case.unit,self.length_units.value,self.angle_units.value,self.weight_units.value)
         try:
             value = converted(field.value,factor)
         except ValueError:
@@ -529,7 +572,11 @@ class DeckInspector(QWidget):
                           shown, input_kind(field.group,field.name), multiline=True)
         if value is not None and value != shown:
             try:
-                self.replace_assignment(row,converted(value,1/factor), wrap=factor!=1.0)
+                if definition(field)[0] == 'weight' and case.unit not in ('ft','in','m','cm'):
+                    raise ValueError('WT の入力には有効な DIM が必要です。')
+                native = (weight_value(value, unit, deck_force_unit(case.unit))
+                          if definition(field)[0] == 'weight' else converted(value, 1/factor))
+                self.replace_assignment(row,native, wrap=factor!=1.0)
             except ValueError as exc:
                 QMessageBox.warning(self,"入力カード",str(exc))
 
@@ -614,7 +661,8 @@ class ResultTree(QTreeWidget):
                         group_node.setFont(0, font)
                     for i in groups[scope]:
                         short_kind = SHORT_KINDS.get(tables[i].kind, labels[i].kind)
-                        item = QTreeWidgetItem(group_node, [f"表{i+1}　{short_kind}　{labels[i].configuration}"])
+                        caption = "　".join(filter(None, (f"表{i+1}", labels[i].power, short_kind, labels[i].configuration)))
+                        item = QTreeWidgetItem(group_node, [caption])
                         item.setData(0,Qt.ItemDataRole.UserRole,i)
                         item.setToolTip(0, labels[i].caption(i+1)+"\n"+self.picker.itemData(i,Qt.ItemDataRole.ToolTipRole))
                         self.leaves[i] = item

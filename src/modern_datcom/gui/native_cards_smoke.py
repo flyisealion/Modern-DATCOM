@@ -1,10 +1,10 @@
-"""Source/frozen full-input editor smoke adding a wing flap to the Cessna deck."""
+"""Source/frozen full-input editor smoke adding a wing flap to a synthetic aircraft."""
 import time
 import re
 from pathlib import Path
 from PySide6.QtTest import QTest
 from ..native_cards import SCHEMA
-from ..native_aircraft_examples import AIRCRAFT_DIR
+from ..validation.workbench_fixture import CLEAN_DECK
 from ..native_preview import read_cases
 from ..native_backend import write_json,digest
 from ..validation.parser import semantic_digest
@@ -15,7 +15,7 @@ def smoke_cards(app,window,path):
     window.archive_root=path.parent/'runs';window.show();app.processEvents()
     checks={};snapshot={}
     try:
-        original=(window.root / AIRCRAFT_DIR / 'cessna-172s.inp').read_bytes()
+        original=CLEAN_DECK.encode("ascii")
         # With an HT present, Original DATCOM assigns SYMFLP to the tail.
         original=re.sub(rb'(?is) \$HTPLNF\b[^$]*\$\s*NACA-H-[^\r\n]*',b'',original)
         # Synthetic editor test, dimensions in this deck's feet.

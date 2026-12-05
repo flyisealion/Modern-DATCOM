@@ -134,7 +134,7 @@ class GeometryBrowserTests(unittest.TestCase):
     def test_cad_views_follow_aircraft_axes_and_resume_free_rotation(self):
         panel=self.w.inspector
         canvas=panel.model_canvas
-        self.w.load_path(ROOT/"data/native_backend/aircraft/cessna-172s.inp")
+        self.w.load_path(ROOT/"data/native_backend/aircraft/CH650.mdair")
         original=self.w.input_bytes()
         revision=self.w.lifecycle.revision
         canvas.zoom=1.35
@@ -164,7 +164,7 @@ class GeometryBrowserTests(unittest.TestCase):
     def test_sheet_renders_live_mesh_at_one_scale_and_opens_clicked_view(self):
         from unittest.mock import patch
         from modern_datcom.gui.shape_3d import VIEW_BASIS
-        self.w.load_path(ROOT/"data/native_backend/aircraft/boeing-747-100.inp")
+        self.w.load_path(ROOT/"data/native_backend/aircraft/Me262A1a.mdair")
         self.w.show()
         self.app.processEvents()
         panel=self.w.inspector
@@ -172,7 +172,7 @@ class GeometryBrowserTests(unittest.TestCase):
         sheet=panel.canvas
         panel.shape_mode.setCurrentIndex(1)
         self.app.processEvents()
-        self.assertEqual({part for part,_ in scene.faces},{'body','wing','tail','vertical'})
+        self.assertTrue({'body','wing','tail','vertical'} <= {part for part,_ in scene.faces})
         self.assertIs(scene.model,sheet.model)
         with patch.object(scene,'draw_projection',wraps=scene.draw_projection) as draw:
             solid=sheet.grab().toImage()

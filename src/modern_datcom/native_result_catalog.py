@@ -69,6 +69,8 @@ class CoefficientRecord:
 
     @property
     def display_value(self):
+        if self.value is not None and not self.raw.strip():
+            return format(self.value, ".7g")
         return self.raw.strip() or ("— (blank)" if self.status == "blank" else "—")
 
     @property

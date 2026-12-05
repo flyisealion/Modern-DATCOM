@@ -1,0 +1,81 @@
+{
+  "method_id": "modern_datcom.fixed_stick_neutral_point/3",
+  "status": "implemented; opt-in Modern DATCOM extension",
+  "outputs": [
+    "X_NP in input length units, original X datum positive aft",
+    "SM in % gross wing MAC",
+    "one-click results also expose total fixed-control Cm and CN (dimensionless, same CG and SREF)"
+  ],
+  "inputs": [
+    "explicit common CG; specified static flight condition",
+    "full-precision whole-aircraft CM and final CN at the same nonnegative alpha nodes",
+    "actual CBARR, wing gross MAC A(122); SREF, ZCG",
+    "optional plain elevator: requested and observed DELTA, DCL, DCM, DCDMIN per deflection, DCDI indexed by flight-alpha row and deflection; same case and flight slots",
+    "optional external full-aircraft CM and final CN about the same CG at fixed left/right control angles, same input digest and exact flight table"
+  ],
+  "applicability": [
+    "explicit unique non-inherited CASEID, conventional BWHV, fixed geometry and controls, fixed actual ZCG",
+    "native fixed deflection: SYMFLP plain horizontal-tail control in the linear-lift regime, valid native increments and pre-stall tail stencil; specified 0 degrees uses the undeflected aircraft",
+    "external polar: identified source, neutral full-aircraft reference table in the same deck; one surface and one left/right setting throughout each local derivative",
+    "native subsonic branch, free air, unpowered aerodynamics, full scale, no experimental overrides",
+    "at least three nonnegative distinct increasing alpha nodes, no missing ordinates in the stencil, finite nonzero normal-force slope"
+  ],
+  "source": [
+    {
+      "document": "NASA/TM-2006-214536",
+      "section": "§2.3.1 Eq.5; §4.1 Eq.17; §4.3",
+      "printed_pages": "6, 11–12",
+      "method": "force/moment translation at fixed aircraft state, zero pitch stiffness and geometric margin"
+    },
+    {
+      "document": "USAF Stability and Control DATCOM",
+      "section": "§4.1.4-a/b/c",
+      "page": "4.1.4-1–2",
+      "role": "normal-force versus lift convention for pitching moments"
+    },
+    {
+      "document": "Digital DATCOM Volume I",
+      "section": "Fig.5, §§6.1.2–6.1.3",
+      "role": "axes, coefficient and output conventions"
+    }
+  ],
+  "native_routines": [
+    "WTGEOM A122 F49388–49393",
+    "OUTPUT F24134–24158",
+    "HEADR F11632–11665; INTERM F15444–15478",
+    "DATCOM §6.1.5.1 Method 2 (control moment); Vol.II §§4.9–4.10; FLAPCM F10102–10117; DRAGFP F8297–8310; OUTPT2 F23428–23462; TRIMRT F43878–43920; FLTCL F10145–10152; WBTAIL F38047–38057"
+  ],
+  "equations": [
+    "xNP=xcg-CBARR*(dCm/dalpha)/(dCN/dalpha), at actual ZCG",
+    "SM=100*(xNP-xcg)/gross_MAC",
+    "at fixed elevator: Cm=Cm_clean+dCm; CN=CN_clean+dCL*cos(alpha)+(dCDmin+dCDi)*sin(alpha); alpha is flight alpha in degrees, converted to radians for rotation",
+    "external: directly differentiate supplied total Cm and CN holding the supplied controls fixed"
+  ],
+  "interpolation": "Local 3-point nonuniform quadratic. Nonnegative schedule. One-sided first and last point. No extrapolation or hole filling.",
+  "charts": [],
+  "wing_control_extension": {
+    "method": "User-selected Original DATCOM clean baseline with coupled lifting-surface increments from AVL 3.52",
+    "source": "M. Drela and H. Youngren, AVL User Primer, Vortex-Lattice Modeling Principles, Geometry Input File (SURFACE, SECTION, CONTROL), OPER total forces; avl3.52 src/aoutmrf.f MRFTOT",
+    "url": "https://web.mit.edu/drela/Public/web/avl/",
+    "equation": "For Y in {Cm,CN}, Y_fixed = Y_full_DATCOM + (Y_AVL_fixed - Y_AVL_neutral) at each flight alpha. CN_AVL=CLtot*cos(alpha)+CDtot*sin(alpha).",
+    "geometry": "Straight single-taper wing, horizontal and vertical stabilizers at authored positions; spanwise linear twist, same SREF, CBARR, XCG and ZCG. AVL surfaces extend to the centerline. DATCOM retains the clean body forces and moments. Changes in body loads and profile drag are omitted.",
+    "controls": "Plain trailing-edge flap or aileron with given inner/outer span and hinge fractions. On the right half, collective=(R+L)/2 and differential=(R-L)/2; duplication signs +1 and -1 produce the requested left angle.",
+    "scope": "Free air, unpowered, conventional upright tail, subsonic Mach up to 0.6; small angles and attached flow. Airfoil via NACA 4-digit or DATCOM AIRFOL coordinates. No estimate of separated flow or stall onset.",
+    "mesh": "12 chordwise cosine panels, 16 spanwise per semispan distributed over intervals ending at hinge stations with at least 2 per interval. At CH650 alpha 2 deg, flap +10 deg, 8x16 / 12x16 / 16x32 gave delta Cm -0.04137 / -0.04184 / -0.04713 and delta CN 0.18367 / 0.19007 / 0.19700. The finer reference exceeded the desktop default time budget on a full schedule. Mesh convergence and flight-test accuracy are not established.",
+    "evidence": "Original and observer datcom.out hashes; AVL geometry, command file, neutral and held MRF tables archived under wing-controls; fixed-angle and derivative data per row. No Original standard whole-aircraft wing-control reference."
+  },
+  "verification": [
+    "All-controls extension: HEADR DATA(j+20), DATA(j), DATA(j+80) checked against CL/CD/CA printed fields. At fixed plain elevator add DCL, DCDMIN+DCDI and rotate the increments to CA. Wing controls add AVL paired increments to the clean DATCOM coefficients.",
+    "CY, roll and yaw: for a proven mirror-symmetric model at beta=0 the neutral baseline is zero; add paired AVL body-axis CYtot, Cltot, Cntot, rescaling moments by AVL Bref / DATCOM BLREF. Standard X forward, Y right, Z down. These are estimated totals, not the DATCOM control-only increments.",
+    "Conditional CG envelope: NASA/TM-2006-214536 section 2.3.1 Eq.5, FAA-H-8083-1B Weight & Balance Handbook. At each nonnegative alpha and elevator node trim_x=XCG-CBARR*Cm/CN. For positive CN interpolate CM and CN linearly between adjacent elevator nodes, take the span of trim roots. Intersect with x <= min_delta(xNP - required_SM_fraction*gross_MAC); positive CN slope at every node required. Optional user-supplied published limits in metres, same datum and applicable weight. Report each alpha and the intersection across all specified nonnegative alphas for each flight table. No missing-node interpolation, extrapolation, push-over or simultaneous flap/elevator model. No weight equilibrium, power/ground effect, stick-force, maneuver or certification claim.",
+    "analytic quadratic, translated reference, neutral slope degeneracy, unit scaling and missing-stencil tests",
+    "byte-identical baseline output check for each opt-in run; Cessna 172S, ex3 and CH650",
+    "fixed-deflection tests: nodal increments, missing/stall stencils, 0-degree substitution, external data identity/signs and separate slopes"
+  ],
+  "unknown": [
+    "continuous derivative and flight-test accuracy, including large control deflections; no change of separation model from holding a control",
+    "trimmed equilibrium",
+    "airworthy operational CG envelope across weights, powered maneuvers and all configurations",
+    "sensitivity of Original DATCOM to changing the actual CG"
+  ]
+}

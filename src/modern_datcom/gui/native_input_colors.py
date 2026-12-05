@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import QDialog, QInputDialog, QLabel, QTextEdit
 
-from ..native_geometry_edit import GROUPS, LOCATIONS, STATIONS, surface_fields
+from ..native_geometry_edit import ENGINE_FIELDS, GROUPS, LOCATIONS, STATIONS, surface_fields
 
 
 class InputKind(Enum):
@@ -25,6 +25,7 @@ class InputKind(Enum):
 # share a namelist, but dragging a wing never determines the centre of gravity.
 _COMPONENT_FIELDS = {key for part in LOCATIONS for key in surface_fields(part)}
 _COMPONENT_FIELDS.update((GROUPS[part], "TYPE") for part in LOCATIONS)
+_COMPONENT_FIELDS.update((GROUPS[part], key) for part, fields in ENGINE_FIELDS.items() for key in fields)
 _COMPONENT_FIELDS.update(("BODY", key) for key in (*STATIONS, "NX"))
 
 

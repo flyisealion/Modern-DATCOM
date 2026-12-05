@@ -2,7 +2,7 @@
 import time
 from pathlib import Path
 from PySide6.QtTest import QTest
-from ..native_aircraft_examples import AIRCRAFT_DIR
+from ..validation.workbench_fixture import CLEAN_DECK
 from ..native_preview import read_cases
 from ..native_backend import write_json, digest
 from ..validation.parser import semantic_digest
@@ -13,7 +13,7 @@ def smoke_flight(app,window,path):
     window.archive_root=path.parent/'runs';window.show();app.processEvents()
     checks={};snapshot={}
     try:
-        original=(window.root / AIRCRAFT_DIR / 'cessna-172s.inp').read_bytes()
+        original=CLEAN_DECK.encode("ascii")
         window.load_bytes(original,'flight-input-smoke.inp')
         window.inspector.show_flight();dialog=window.inspector.flight_dialog
         dialog.altitude.setText('1000');dialog.speed.setText('120, 150');dialog.preview()

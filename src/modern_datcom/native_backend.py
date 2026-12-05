@@ -23,6 +23,13 @@ BACKEND_ID = "original-digital-datcom"
 SOURCE_SHA256 = "03eb47b94bdcb3aa0865b34fd496c67d4b65bec4ee6e4635ae3cb2c3de8d1a88"
 _launch_process = subprocess.Popen
 
+# OUTPT1 FORMAT 1480/1490. Preserve the fixed columns: PRCSID also prints
+# free-text case titles in this area, but uses a different centering rule.
+_POWER_BANNERS = {
+    " " * 31 + "PROPELLER POWER EFFECTS INCLUDED IN THE LONGITUDINAL STABILITY RESULTS": "propeller",
+    " " * 34 + "JET POWER EFFECTS INCLUDED IN THE LONGITUDINAL STABILITY RESULTS": "jet",
+}
+
 
 def digest(data: bytes) -> str:
     return sha256(data).hexdigest()
@@ -42,6 +49,7 @@ def parse_native_output(path: Path) -> ReferenceOutput:
     output=parse_output(path)
     page_starts=[i for i,line in enumerate(output.raw_lines)
                  if 'AUTOMATED STABILITY AND CONTROL METHODS' in line]
+    propulsion_groups = {}
     for table in output.tables:
         start=max((i for i in page_starts if i<table.header_line),default=-1)
         heading=None;heading_line=None
@@ -55,6 +63,28 @@ def parse_native_output(path: Path) -> ReferenceOutput:
         table.context['legacy_parser_configuration']=table.context.get('configuration')
         table.context['configuration']=heading or 'UNKNOWN — inspect original page heading'
         table.context['configuration_heading_line']=heading_line
+        if heading_line is None or table.kind not in ("static", "downwash"):
+            continue
+        # A static table and a downwash table can share this single page header.
+        effects = {}
+        for pos in range(heading_line, table.header_line - 1):
+            line = output.raw_lines[pos].rstrip()
+            if not line or "FLIGHT CONDITIONS" in line:
+                break
+            effect = _POWER_BANNERS.get(line)
+            if effect:
+                effects[effect] = pos + 1
+        if effects:
+            table.context["power_effect_lines"] = effects
+        flight = tuple((key, cell["raw"]) for key, cell in sorted(table.context["flight"].items()))
+        group = (table.context.get("case_id"), heading, table.kind, flight,
+                 table.context.get("flight_units_raw"), table.context.get("derivative_units"))
+        propulsion_groups.setdefault(group, []).append(table)
+    for tables in propulsion_groups.values():
+        if any(t.context.get("power_effect_lines") for t in tables):
+            for t in tables:
+                if not t.context.get("power_effect_lines"):
+                    t.context["power_banner_absent_in_comparison"] = True
     return output
 
 
@@ -106,8 +136,23 @@ class NativeRunRequest:
     engine: NativeEngine
     timeout_seconds: float = 60.0
     input_name: str = "manual.inp"
+    fixed_stick: bool = False
+    fixed_control_csv: bytes | None = None
+    automatic_controls: bool = False
+    min_margin_percent: float = 0.0
+    published_cg_m: tuple[float, float] | None = None
 
     def validate(self) -> None:
+        if not math.isfinite(self.min_margin_percent) or self.min_margin_percent < 0:
+            raise ValueError("要求静的余裕には非負の有限値を指定してください。")
+        if self.published_cg_m is not None:
+            lo, hi = self.published_cg_m
+            if not all(map(math.isfinite, (lo, hi))) or lo > hi:
+                raise ValueError("飛行規程の重心前限・後限を入力原点からの距離 [m] で確認してください。")
+        if self.automatic_controls and not self.fixed_stick:
+            raise ValueError("舵角別の全機解析には舵固定解析が必要です。")
+        if self.fixed_control_csv is not None and not self.fixed_stick:
+            raise ValueError("固定舵角ポーラを使用するには舵固定追加解析を選択してください。")
         if not self.input_bytes.strip() or b"\0" in self.input_bytes:
             raise ValueError("Provide a nonempty DATCOM input deck without NUL bytes")
         self.input_bytes.decode("ascii")
@@ -223,6 +268,23 @@ def run_native(request: NativeRunRequest, archive_root: Path, *,
         metadata["table_count"] = len(parsed.tables)
         metadata["uninterpreted_numeric_records"] = len(parsed.uninterpreted_numeric_records)
     metadata.update(status=status, reason=reason, finished_utc=datetime.now(timezone.utc).isoformat())
+    if status == "COMPLETED":
+        from .native_level_flight import level_flight_report, CSV_FIELDS
+        records = level_flight_report(request.input_bytes.decode("ascii"), parsed)
+        if records:
+            import csv
+            metadata["level_flight"] = records
+            with (archive / "level-flight.csv").open("w", encoding="utf-8-sig", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=CSV_FIELDS, extrasaction="ignore")
+                writer.writeheader()
+                writer.writerows(records)
+    if request.fixed_stick and status == "COMPLETED":
+        from .native_fixed_stick import analyze
+        baseline = NativeRunResult(status, reason, archive, metadata, parsed)
+        metadata["fixed_stick"] = analyze(request, baseline, cancel)
+        if cancel is not None and cancel.is_set():
+            status, reason = "CANCELLED", "Calculation cancelled during fixed-stick analysis"
+            metadata.update(status=status, reason=reason, cancelled=True)
     write_json(archive / "run.json", metadata)
     return NativeRunResult(status, reason, archive, metadata, parsed)
 

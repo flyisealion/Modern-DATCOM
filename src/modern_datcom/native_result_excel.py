@@ -14,12 +14,13 @@ import tempfile
 
 from .native_result_catalog import HEADERS, coefficient_records, symbol_parts
 from .native_quantity_report import quantity_report
-from .native_result_labels import KINDS, configuration_label, result_labels
+from .native_control_loads import FIELDS as HELD_LOADS
+from .native_result_labels import KINDS, configuration_label, power_label, result_labels
 from .validation.parser import FLIGHT_COLUMNS
 
 
 RESULT_HEADERS = (*HEADERS, "迎角 α [deg]", "Mach", "構成", "CASEID", "表番号",
-                  "出力種別", "原文印字", "原文行", "原文状態コード", "操舵等の条件",
+                  "出力種別", "原文印字", "原文行", "原文状態コード", "操舵・動力等の条件",
                   "機体区分", "機体構成（日本語）", "出力種別（日本語）")
 
 
@@ -38,7 +39,9 @@ def export_result_excel(result, path, *, build_info=None, curves=(), deck=""):
     path = Path(path)
     if path.suffix.lower() != ".xlsx":
         raise ValueError("Excel出力には .xlsx を指定してください。")
-    report = quantity_report(result.output)
+    analysis = result.metadata.get("fixed_stick")
+    flights = result.metadata.get('level_flight', ())
+    report = quantity_report(result.output, analysis, flights)
     descriptions = {str(i): label for i,label in enumerate(result_labels(result.output,deck),1)}
     count = len(report)
     if count > 1_048_570:
@@ -53,7 +56,7 @@ def export_result_excel(result, path, *, build_info=None, curves=(), deck=""):
         with xlsxwriter.Workbook(temporary, {"strings_to_formulas": False,
                                             "strings_to_urls": False}) as book:
             book.set_properties({"title": "Modern DATCOM 計算結果", "author": "Modern DATCOM",
-                                 "comments": "Original Digital DATCOM printed output; no recomputation"})
+                                 "comments": "Original Digital DATCOM printed output and labelled additional calculations"})
             base = {"font_name": "Yu Gothic", "font_size": 11, "valign": "vcenter"}
             text = book.add_format(base)
             wrap = book.add_format({**base, "text_wrap": True})
@@ -77,10 +80,26 @@ def export_result_excel(result, path, *, build_info=None, curves=(), deck=""):
                     sheet.write_string(row, col, str(value), text)
 
             sheet = book.add_worksheet("係数一覧")
+            if flights:
+                levels = book.add_worksheet('水平飛行')
+                columns = (('ケース', 'case_id'), ('ケース番号', 'case_number'), ('Mach', 'mach'),
+                           ('機体重量 [N]', 'weight_n'), ('静圧 [Pa]', 'pressure_pa'), ('動圧 [Pa]', 'q_pa'),
+                           ('基準面積 [m²]', 'sref_m2'), ('水平飛行の必要CL [無次元]', 'cl_required'),
+                           ('状態', 'status'), ('Machの出典', 'mach_source'), ('静圧の出典', 'pressure_source'),
+                           ('面積の出典', 'area_source'), ('原版CL印字（照合用）', 'original_cl_printed'),
+                           ('原版印字の解釈', 'original_note'))
+                levels.write_row(0, 0, [label for label, key in columns], head)
+                levels.freeze_panes(1, 2)
+                levels.set_column(0, 0, 55)
+                levels.set_column(1, len(columns)-1, 27)
+                for row, flight in enumerate(flights, 1):
+                    for col, (_, key) in enumerate(columns):
+                        write_value(levels, row, col, flight[key])
             sheet.hide_gridlines(2)
             sheet.write(0, 0, "Original Digital DATCOM — 係数・微係数一覧", title)
             sheet.write(1, 0, "全ケース・構成・飛行条件・迎角。フィルターで対象を絞り込めます。", text)
-            sheet.write(2, 0, "計算値は原文の表示精度。NDM / NA / 空欄はゼロではありません。未印字の内部値は取得していません。", text)
+            sheet.write(2, 0, "原版の係数は印字精度。追加解析の中立点・静的余裕には「舵固定解析」の根拠を参照してください。"
+                        if analysis else "原版の係数は印字精度。NDM / NA / 空欄は原文の状態を保持します。", text)
             sheet.set_row(0, 28)
             sheet.set_row(3, 32)
             for col, label in enumerate(RESULT_HEADERS):
@@ -121,11 +140,58 @@ def export_result_excel(result, path, *, build_info=None, curves=(), deck=""):
             sheet.autofilter(3, 0, row_number - 1, len(RESULT_HEADERS) - 1)
 
             conditions = book.add_worksheet("計算条件")
+            if analysis:
+                audit = book.add_worksheet("舵固定解析")
+                audit.set_column(0, 1, 38)
+                audit.set_column(2, 10, 18)
+                audit.set_column(11, 12, 60)
+                audit.set_column(13, 16, 34)
+                audit.set_column(17, 18, 20)
+                audit.set_column(19, 19, 48)
+                audit.write_string(0,0,analysis["assumptions"])
+                audit.write_string(1,0,analysis["reason"])
+                audit.write_string(2,0," / ".join(analysis["sources"]))
+                audit.write_row(4,0,["ケース","表番号","Mach","迎角 [deg]","長さ単位","XCG","CBARR",
+                                     "主翼 MAC","中立点 X","静的余裕 [% MAC]","状態","根拠・条件","微分過程 (JSON)",
+                                     "固定した舵面・舵角","データ区分","出典","原版内部舵角 [deg]",
+                                     "固定舵角 全機 Cm","固定舵角 全機 CN","操舵元ケース",
+                                     "全機 CL","全機 CD","全機 CA","全機 CY","全機 Cl（ロール）","全機 Cn（ヨー）"],head)
+                audit.set_column(20,25,22)
+                n = 5
+                for t in analysis["tables"]:
+                    for pt in t["points"]:
+                        audit.write_row(n,0,[t["case_id"],t["table"],t["mach"],pt["alpha"],t["unit"],t["xcg"],
+                            t["cbarr"],t["gross_mac"],pt["x_np"],pt["sm_percent"],pt["status"],pt["reason"],
+                            json.dumps(pt, ensure_ascii=False),t["control"],t.get("origin","Original DATCOM"),
+                            t["source"],t.get("source_delta_deg"),pt.get("fixed_cm"),pt.get("fixed_cn"),
+                            t.get("control_case",t["case_id"]),*(pt.get(field) for _,field,_ in HELD_LOADS)],text)
+                        n += 1
+                for skipped in analysis.get("skipped", []):
+                    audit.write(n,0,skipped.get("case_id",""))
+                    audit.write(n,1,skipped["table"])
+                    audit.write_string(n,11,skipped["reason"]); n += 1
+                audit.freeze_panes(5,2)
+                if "cg_ranges" in analysis:
+                    from .native_control_cg import LIMITS
+                    cg = book.add_worksheet("重心範囲")
+                    cg.write_string(0,0,LIMITS)
+                    cg.write_row(2,0,["ケース","Mach","迎角 [deg]","長さ単位","重心前限","重心後限","要求SM [% MAC]",
+                                     "状態","制約","根拠・入力 (JSON)"],head)
+                    cg.set_column(0,0,50)
+                    cg.set_column(1,7,18)
+                    cg.set_column(8,9,70)
+                    cg.freeze_panes(3,1)
+                    for i,item in enumerate(analysis["cg_ranges"],3):
+                        cg.write_row(i,0,[item["case_id"],item["mach"],item["alpha"] if item["alpha"] is not None else "全非負迎角共通",
+                                item["unit"],item["forward"],item["aft"],item["min_margin_percent"],item["status"],
+                                item["reason"],json.dumps(item,ensure_ascii=False)],text)
+                    if not analysis["cg_ranges"]:
+                        cg.write_string(3,0,"対象となる全機昇降舵ケースがありません。")
             conditions.hide_gridlines(2)
             conditions.write(0, 0, "各出力表の条件・基準量（原文の単位を保持）", title)
             conditions.write(1, 0, "同じCASEID・Machでも表番号で区別します。flight値の単位は「原文単位行」を参照してください。", text)
             labels = ("表番号", "CASEID", "構成", "出力種別", "微係数の単位規約", "原文ヘッダー行",
-                      "原文単位行", *FLIGHT_COLUMNS)
+                      "原文単位行", *FLIGHT_COLUMNS, "動力条件")
             conditions.write_row(3, 0, labels, head)
             conditions.set_row(3, 32)
             conditions.set_column(0, 0, 10)
@@ -143,6 +209,7 @@ def export_result_excel(result, path, *, build_info=None, curves=(), deck=""):
                     cell = context.get("flight", {}).get(key, {})
                     value = cell.get("value") if cell.get("status") == "value" else cell.get("raw", "")
                     write_value(conditions, n + 3, col, value, cell.get("raw", ""))
+                write_value(conditions, n + 3, len(labels) - 1, power_label(context) or None)
             conditions.freeze_panes(4, 1)
             conditions.autofilter(3, 0, len(result.output.tables) + 3, len(labels) - 1)
 
@@ -155,13 +222,13 @@ def export_result_excel(result, path, *, build_info=None, curves=(), deck=""):
                 "作成時刻 UTC": datetime.now(timezone.utc).isoformat(),
                 "実行状態": result.status, "実行メッセージ": result.reason,
                 "結果archive": str(result.archive), "一覧行数": count,
-                "数値の精度": "Original DATCOMが印字した数値です。未印字内部真値の一致・実機精度は保証しません。",
+                "数値の精度": "原版の係数は印字値。舵固定追加解析を選んだ場合、中立点と静的余裕は内部のCM・CNから求めた局所推定値です。",
                 "対象": "static / dynamic / downwashと対応OUTPT2操舵表。比較一覧の未出力量も状態付きで掲載。未解析のTRIM・PART/DUMP等は原文出力シートを参照。",
                 "状態": "NDM=方法なし、NA=非該当、blank=未出力、overflow=桁あふれ、nonfinite=非有限値。ゼロへ補完しません。",
                 "符号・単位": "原版の符号とPER DEGREE / PER RADIANを保持。CN=法線力、CNB=ヨー、CL=揚力、CLB=ロール。",
                 "記号・意味の資料": "Digital DATCOM Volume I §6.1.3 pp.94–95 / §6.1.4 p.96; INTERM / SWRITE",
                 "原文出力SHA256": result.output.source_sha256,
-                "実行metadata": json.dumps(result.metadata, ensure_ascii=False, default=str),
+                "実行metadata": json.dumps({k:v for k,v in result.metadata.items() if k!="fixed_stick"}, ensure_ascii=False, default=str),
                 "アプリbuild": json.dumps(build_info or {}, ensure_ascii=False, default=str),
             }
             for row, (key, value) in enumerate(entries.items(), 1):

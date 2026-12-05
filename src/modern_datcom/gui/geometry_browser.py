@@ -1,4 +1,5 @@
 """Component and cross-section editing beside the native 3D viewport."""
+from dataclasses import replace
 from PySide6.QtCore import Qt, QSignalBlocker
 from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
@@ -9,7 +10,9 @@ from ..native_fields import CATALOG, converted, units
 from ..body_station_edit import station_patches
 from ..body_profiles import RECORD, recording
 from ..native_preview import CASE_END
-from ..native_geometry_edit import GROUPS, PARTS, STATIONS, deck_edits, literal, surface_fields, translation_edits
+from ..native_geometry_edit import (ENGINE_FIELDS, GROUPS, PARTS, STATIONS, deck_edits, literal,
+                                    surface_fields, translation_edits, validate_engine_geometry)
+from ..native_propulsion_preview import powered_case
 from .native_input_colors import InputKind, color_editor, color_item, edit_text
 from .body_station_editor import StationEditor
 
@@ -162,6 +165,8 @@ class GeometryBrowser(QWidget):
         super().__init__()
         self.inspector=inspector
         self.case=None
+        self.effective_case=None
+        self.power_group=None
         layout=QVBoxLayout(self)
         layout.setContentsMargins(0,0,0,0)
         layout.addWidget(QLabel("編集する部品"))
@@ -175,7 +180,7 @@ class GeometryBrowser(QWidget):
         self.action=QPushButton()
         layout.addWidget(self.action)
         self.airfoil=QPushButton()
-        self.airfoil.clicked.connect(self.edit_airfoil)
+        self.airfoil.clicked.connect(self.secondary_action)
         layout.addWidget(self.airfoil)
         self.table=QTableWidget(0,2)
         color_editor(self.table,InputKind.COMPONENT)
@@ -226,9 +231,15 @@ class GeometryBrowser(QWidget):
 
     def bind(self,case):
         self.case=case
+        self.effective_case, self.power_group = powered_case(self.inspector.cases, self.inspector.picker.currentIndex())
         groups={f.group for f in case.fields} if case else set()
         for row,(part,name) in enumerate(PARTS.items()):
-            self.parts.item(row).setText(name if GROUPS[part] in groups else name+"　（明示入力なし）")
+            if part in ENGINE_FIELDS:
+                group = GROUPS[part]
+                suffix = ("　（使用中）" if group in groups else "　（継承・使用中）") if group == self.power_group else "　（未選択）"
+                self.parts.item(row).setText(name+suffix)
+            else:
+                self.parts.item(row).setText(name if GROUPS[part] in groups else name+"　（明示入力なし）")
         self.refresh()
 
     def refresh(self,*_):
@@ -239,24 +250,37 @@ class GeometryBrowser(QWidget):
         self.inspector.model_canvas.select_part(part)
         group=GROUPS[part]
         self.present=bool(self.case and any(f.group==group for f in self.case.fields))
-        locked=bool(self.case and self.case.inherited)
-        self.action.setVisible(part=="body" or not self.present)
+        engine = part in ENGINE_FIELDS
+        if engine:
+            self.present = group == self.power_group
+        bad_unit = engine and self.case is not None and self.case.unit not in ("m","cm","ft","in")
+        locked = bad_unit or bool(self.case and self.case.inherited and not engine)
+        self.action.setVisible(engine or part=="body" or not self.present)
         self.action.setEnabled(not locked)
         self.action.setText("胴体断面を編集…" if part=="body" else PARTS[part]+"を追加…")
+        if engine:
+            action = "寸法・配置をまとめて編集…" if self.present else (PARTS[part]+"に切替…" if self.power_group else PARTS[part]+"を追加…")
+            self.action.setText(action)
         self.airfoil.setVisible(part!="body" and self.present)
         self.airfoil.setEnabled(not locked)
-        if part!="body":
+        if engine:
+            self.airfoil.setText("推力などの詳細入力…")
+        elif part!="body":
             surface=group[0] if part!="ventral" else "F"
             cards=self.case.airfoil_cards(surface) if self.case else []
             self.airfoil.setText("翼型　"+(cards[-1].value[9:].strip() if cards else "NACAを指定…"))
             self.airfoil.setEnabled(not locked and len(cards)<=1)
-        self.keys=surface_fields(part) if part!="body" and self.present else []
+        if engine:
+            self.keys = [(group,k) for k in ENGINE_FIELDS[part]] if self.present else []
+        else:
+            self.keys=surface_fields(part) if part!="body" and self.present else []
+        read_case = self.effective_case if engine else self.case
         self.table.setEnabled(not locked)
         unit=self.case.unit if self.case else "ft"
         with QSignalBlocker(self.table):
             self.table.setRowCount(len(self.keys))
             for i,(g,k) in enumerate(self.keys):
-                field=next((f for f in reversed(self.case.fields) if f.group==g and f.name==k),None)
+                field=next((f for f in reversed(read_case.fields) if f.group==g and f.name in (k,k+"(1)")),None)
                 factor,_=self.scale(g,k)
                 label=fixed_item(caption(g,k,unit,self.inspector.length_units.value,self.inspector.angle_units.value))
                 label.setToolTip(g+" / "+k)
@@ -272,12 +296,17 @@ class GeometryBrowser(QWidget):
                           "間に追加すると、入力済みの各列を隣接断面から線形補間します。" if self.stations.data else
                           "値をダブルクリックしてEnterで反映。変更幅と＋／−で微調整できます。" if self.keys else
                           "寸法を入力して「OK」で機体に反映します。")
+        if bad_unit:
+            self.note.setText("推進系の編集には DIM M、CM、FT、IN のいずれかを指定してください。")
+        elif engine and self.present:
+            self.note.setText("前後・上下・左右を表または3Dの移動モードで調整できます。双発の左右移動は対称です。"
+                              + (" SAVE継承値の変更は選択ケースに書き込みます。" if self.case.inherited else ""))
 
     def scale(self,g,k):
         return units(CATALOG[g][k][0],self.case.unit if self.case else "ft",
                      self.inspector.length_units.value,self.inspector.angle_units.value)
 
-    def commit(self,changes,authored=None):
+    def commit(self,changes,authored=None,*,activate_engine=False):
         editor=self.inspector.editor
         text=editor.toPlainText()
         if authored or (changes and all(group=="BODY" for group,_ in changes)):
@@ -298,7 +327,10 @@ class GeometryBrowser(QWidget):
                 self.note.setText(str(exc))
                 return False
         else:
-            patches=deck_edits(text,self.case,changes)
+            # A type switch must follow the previous power namelist. SAVE edits always
+            # belong to the selected case; never patch offsets in an inherited view.
+            target = replace(self.case, fields=[]) if activate_engine and self.case else self.case
+            patches=deck_edits(text,target,changes)
         cursor=editor.textCursor()
         cursor.beginEditBlock()
         for start,end,value in patches:
@@ -308,9 +340,12 @@ class GeometryBrowser(QWidget):
         cursor.endEditBlock()
         return True
 
-    def translate(self,part,dx,dz):
+    def translate(self,part,dx,dz,dy=0.):
         try:
-            changes=translation_edits(self.case,part,dx,dz)
+            if part in ENGINE_FIELDS and GROUPS[part] != self.power_group:
+                raise ValueError("選択ケースで使用中の推進系を選んでください。")
+            source = self.effective_case if part in ENGINE_FIELDS else self.case
+            changes=translation_edits(source,part,dx,dz,dy)
             if changes:
                 self.commit(changes)
         except ValueError as exc:
@@ -324,6 +359,10 @@ class GeometryBrowser(QWidget):
             value=converted(literal(item.text()),1/self.scale(*key)[0])
             group, parameter=key
             number=float(value.replace("D","E"))
+            if self.part in ENGINE_FIELDS:
+                values = {k:self.effective_case.scalar(group,k) for k in ENGINE_FIELDS[self.part]}
+                values[parameter] = number
+                validate_engine_geometry(self.part, values)
             if parameter in ("CHRDR","SSPN","SSPNE") and number<=0:
                 raise ValueError("翼根弦長・半幅・露出半幅には正の値を入力してください。")
             if parameter=="CHRDTP" and number<0:
@@ -357,19 +396,36 @@ class GeometryBrowser(QWidget):
                 self.commit(dialog.changes)
             return
         dialog=QDialog(self)
-        dialog.setWindowTitle(PARTS[part]+"を追加（直線テーパー）")
+        engine = part in ENGINE_FIELDS
+        dialog.setWindowTitle(PARTS[part]+"の寸法・配置" if engine else PARTS[part]+"を追加（直線テーパー）")
         form=QFormLayout(dialog)
         unit=self.case.unit if self.case else "ft"
         inputs={}
-        for group,key in surface_fields(part):
+        engine_group = GROUPS[part]
+        if engine:
+            message = "位置は機体の共通原点から測ります。Xは後方、Zは上方が正です。双発は横位置の絶対値を左右に配置します。"
+            if self.power_group and not self.present:
+                message += "　確定すると、このケースの推進方式が"+PARTS[part]+"に切り替わります。"
+            message += "　空欄の任意項目は従来の指定を保持します。"
+            hint = QLabel(message); hint.setWordWrap(True); form.addRow(hint)
+        keys = [(engine_group,k) for k in ENGINE_FIELDS[part]] if engine else surface_fields(part)
+        initial = {}
+        read_case = self.effective_case if engine else self.case
+        for group,key in keys:
             field=QLineEdit()
             color_editor(field,InputKind.COMPONENT)
             field.setObjectName(key)
-            existing=self.case.scalar(group,key) if self.case else None
+            existing=read_case.scalar(group,key) if read_case else None
             if existing is not None:
                 field.setText(converted(str(existing),self.scale(group,key)[0]))
+            elif engine:
+                if key in ("NENGSP","NENGSJ"):
+                    field.setText("1")
+                elif key in ("YP","PHVLOC","JELLOC","JEVLOC"):
+                    field.setText("0")
             elif key not in ("CHRDR","CHRDTP","SSPN","SSPNE"):
                 field.setText("0")
+            initial[group,key] = field.text() if existing is not None else ""
             inputs[group,key]=field
             form.addRow(caption(group,key,unit,self.inspector.length_units.value,self.inspector.angle_units.value),field)
         note=QLabel()
@@ -378,6 +434,26 @@ class GeometryBrowser(QWidget):
         form.addRow(buttons)
         def accept():
             try:
+                if engine:
+                    values = {}
+                    changes = {}
+                    for (g,k), field in inputs.items():
+                        entered = field.text().strip()
+                        key = (g,k)
+                        original = read_case.scalar(g,k) if read_case else None
+                        if not entered or entered == initial[key]:
+                            values[k] = original
+                            if not self.present and original is not None:
+                                changes[key] = [literal(str(original))]
+                        else:
+                            native = converted(literal(entered), 1/self.scale(g,k)[0])
+                            values[k] = float(native.replace("D","E"))
+                            changes[key] = [native]
+                    validate_engine_geometry(part, values, adding=True)
+                    if changes:
+                        self.commit(changes, activate_engine=not self.present)
+                    dialog.accept()
+                    return
                 changes={k:[converted(literal(field.text()),1/self.scale(*k)[0])] for k,field in inputs.items()}
                 g=GROUPS[part]
                 cr,ct,s,e=(float(changes[g,k][0].replace("D","E")) for k in ("CHRDR","CHRDTP","SSPN","SSPNE"))
@@ -391,6 +467,16 @@ class GeometryBrowser(QWidget):
         buttons.accepted.connect(accept)
         buttons.rejected.connect(dialog.reject)
         dialog.exec()
+
+    def secondary_action(self):
+        if self.part in ENGINE_FIELDS:
+            self.inspector.show_cards()
+            dialog = self.inspector.cards_dialog
+            dialog.tabs.setCurrentIndex(0)
+            dialog.search.clear()
+            dialog.group.setCurrentIndex(dialog.group.findData(GROUPS[self.part]))
+        else:
+            self.edit_airfoil()
 
     def edit_airfoil(self):
         surface={"wing":"W","tail":"H","vertical":"V","ventral":"F"}[self.part]

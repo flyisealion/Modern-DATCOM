@@ -8,7 +8,7 @@ from ..native_quantity_report import quantity_report
 from ..native_result_catalog import HEADERS, symbol_parts
 from ..native_result_labels import KINDS, case_label, configuration_label
 
-REPORT_HEADERS = (*HEADERS, "迎角 α [deg]", "マッハ数", "対象・機体構成", "ケース名", "出力種別", "操舵等の条件", "原文行")
+REPORT_HEADERS = (*HEADERS, "迎角 α [deg]", "マッハ数", "対象・機体構成", "ケース名", "出力種別", "操舵・動力等の条件", "原文行")
 
 
 class QuantityReportModel(QAbstractTableModel):
@@ -17,9 +17,9 @@ class QuantityReportModel(QAbstractTableModel):
         self.rows = ()
         self.configurations = {}
 
-    def bind(self, output, labels=()):
+    def bind(self, output, labels=(), fixed_stick=None, level_flight=()):
         self.beginResetModel()
-        self.rows = quantity_report(output) if output is not None else ()
+        self.rows = quantity_report(output, fixed_stick, level_flight) if output is not None else ()
         self.configurations = {str(i): f"{label.scope} ｜ {label.configuration}" for i,label in enumerate(labels,1)}
         self.endResetModel()
 
@@ -84,7 +84,7 @@ class QuantityReportView(QWidget):
         super().__init__()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(QLabel("全ケース・全迎角。未出力の量も掲載します。追加解析が必要な量は数値を生成しません。"))
+        layout.addWidget(QLabel("全ケース・全迎角。「動力込み」「フラップ」「ロール」「静的余裕」「重心範囲」などで検索できます。"))
         self.search = QLineEdit()
         self.search.setPlaceholderText("量・意味・DATCOM記号・構成などで検索")
         layout.addWidget(self.search)
@@ -110,9 +110,9 @@ class QuantityReportView(QWidget):
         self.search.textChanged.connect(self.proxy.setFilterFixedString)
         self.table.selectionModel().currentChanged.connect(self.selected)
 
-    def bind(self, output, labels=()):
+    def bind(self, output, labels=(), fixed_stick=None, level_flight=()):
         self.search.clear()
-        self.model.bind(output, labels)
+        self.model.bind(output, labels, fixed_stick, level_flight)
 
     def selected(self, current, previous):
         if current.isValid():

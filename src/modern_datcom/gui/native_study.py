@@ -1,7 +1,6 @@
 """Task-oriented navigation for the Original Digital DATCOM workbench."""
 from pathlib import Path
-from ..native_aircraft_examples import AIRCRAFT_DIR, AIRCRAFT_EXAMPLES
-from ..native_result_labels import case_label, flight_label
+from ..native_result_labels import case_label, flight_label, power_label
 
 from PySide6.QtCore import Qt, QSignalBlocker
 from PySide6.QtWidgets import (QWidget, QLabel, QPushButton, QComboBox, QVBoxLayout, QHBoxLayout,
@@ -52,7 +51,7 @@ class PrecheckDialog(QDialog):
         item=self.findings[i]
         self.close()
         w=self.window
-        w.tabs.setCurrentIndex(0)
+        w.tabs.setCurrentWidget(w.input_page)
         w.inspector.picker.setCurrentIndex(item.case)
         if item.target=="flight":
             w.inspector.show_flight()
@@ -114,11 +113,12 @@ class StudyView(QWidget):
             self.anchor.clear()
             seen=set()
             for i,t in enumerate(result.output.tables if result else ()):
-                signature=condition(t)
+                signature=(condition(t), frozenset(t.context.get("power_effect_lines", {})))
                 if t.kind!="static" or signature in seen:
                     continue
                 seen.add(signature)
-                self.anchor.addItem(f"{case_label(t.context.get('case_id'))} ｜ {flight_label(t)} ｜ 重心 XCG {token(t,'XCG') or '—'}",i)
+                caption = f"{case_label(t.context.get('case_id'))} ｜ {flight_label(t)} ｜ 重心 XCG {token(t,'XCG') or '—'}"
+                self.anchor.addItem(" ｜ ".join(filter(None, (power_label(t.context), caption))), i)
                 self.anchor.setItemData(self.anchor.count()-1,t.context.get('case_id'),Qt.ItemDataRole.ToolTipRole)
         self.refresh()
 
@@ -218,68 +218,3 @@ class StudyView(QWidget):
         layout.addWidget(text)
         dialog.resize(850,460)
         dialog.exec()
-
-
-class StartPage(QWidget):
-    def __init__(self,window):
-        super().__init__()
-        self.window=window
-        layout=QVBoxLayout(self)
-        layout.setSpacing(14)
-        title=QLabel("どの機体を解析しますか？")
-        f=title.font()
-        f.setPointSize(f.pointSize()+5)
-        title.setFont(f)
-        layout.addWidget(title)
-        layout.addWidget(QLabel("実機サンプルを開く"))
-        self.aircraft_buttons = {}
-        for model in AIRCRAFT_EXAMPLES:
-            self.aircraft_buttons[model.filename] = button(
-                layout, model.title, lambda checked=False, model=model: self.open_aircraft(model))
-            description = QLabel(model.description)
-            description.setWordWrap(True)
-            layout.addWidget(description)
-        button(layout, "サンプルの寸法・出典・近似箇所を見る", self.show_aircraft_notes)
-        button(layout,"自分の機体を入力する　｜　新規の機体・飛行条件",self.new_design)
-        button(layout,"既存の DATCOM 入力を開く…",window.open_deck)
-        layout.addStretch()
-
-    def open_aircraft(self, model):
-        from PySide6.QtWidgets import QMessageBox
-        w = self.window
-        if not w.confirm_replace():
-            return
-        try:
-            data = (w.root / AIRCRAFT_DIR / model.filename).read_bytes()
-        except OSError as exc:
-            QMessageBox.warning(self, model.title, f"機体の入力ファイルを開けません。\n{exc}")
-            return
-        if w.load_bytes(data, model.filename):
-            w.raw_toggle.setChecked(False)
-            w.study.mode.setCurrentIndex(0)
-            w.status.setText(f"{model.title}　迎角 0～8°。「Original DATCOMで計算」を押してください。")
-
-    def show_aircraft_notes(self):
-        dialog = QDialog(self)
-        dialog.setWindowTitle("実機サンプルの寸法・出典・近似箇所")
-        layout = QVBoxLayout(dialog)
-        text = QPlainTextEdit()
-        text.setReadOnly(True)
-        try:
-            notes = (self.window.root / AIRCRAFT_DIR / "sources_ja.txt").read_text(encoding="utf8")
-        except OSError as exc:
-            notes = f"資料を開けません。\n{exc}"
-        text.setPlainText(notes)
-        layout.addWidget(text)
-        dialog.resize(780, 530)
-        dialog.exec()
-
-    def new_design(self):
-        w=self.window
-        if w.confirm_replace():
-            w.load_bytes(b"DIM M\nCASEID STUDENT AIRCRAFT\nNEXT CASE\n","student-aircraft.inp")
-            w.raw_toggle.setChecked(False)
-            w.study_on_finish=True
-            w.study.mode.setCurrentIndex(0)
-            w.inspector.show_shape()
-            w.status.setText("新規機体（m）。部品を選んで寸法を入力し、「飛行条件」と「全入力項目」で解析条件を設定してください。")

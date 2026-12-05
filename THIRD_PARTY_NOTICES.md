@@ -4,10 +4,11 @@ The MIT license in this repository covers the original work of Modern DATCOM con
 
 | Material | Location or use | Source and terms |
 | --- | --- | --- |
+| Athena Vortex Lattice (AVL) 3.52, Mark Drela and Harold Youngren | Optional wing-control solver, separate unmodified Windows executable. Its corresponding upstream source archive and copyright notice accompany it under `data/avl` (under `_internal` in the Windows build). | GPL-2.0-or-later. [Official distribution, sources and user guide](https://web.mit.edu/drela/Public/web/avl/) |
 | USAF Digital DATCOM, PDAS distribution | Unmodified Fortran, upstream readme, Windows/Linux input and reference output | [Download and file inventory](https://www.pdas.com/datcomdownload.html), [PDAS public-domain statement](https://www.pdas.com/legal.html) |
 | Digital DATCOM input catalog and 1962 atmosphere data | Numeric arrays, field definitions and source annotations | Derived from the pinned upstream program. See the provenance in the corresponding JSON files. |
 | Dimension guidance | Redrawn SVGs, field definitions and original figure identifiers | USAF Digital DATCOM Vol. I, AFFDL-TR-79-3032. [PDAS reference index](https://www.pdas.com/datcomrefs.html) |
-| Cessna 172S and Boeing 747-100 | Educational models made for this GUI | Dimensions, modeling assumptions and references are listed in [sources_ja.txt](data/native_backend/aircraft/sources_ja.txt). |
+| CH650 and Me262A1a | Example aircraft input projects in `data/native_backend/aircraft`. | Educational models. Geometry, propulsion and control inputs include estimates. |
 | Python | Windows interpreter in the frozen build | [Python license and third-party notices](https://docs.python.org/3/license.html) |
 | PySide6, Shiboken6, Qt | Dynamically loaded GUI libraries and plugins | [Qt for Python licensing](https://doc.qt.io/qtforpython-6/licenses.html), [Qt open-source obligations](https://www.qt.io/development/open-source-lgpl-obligations) |
 | XlsxWriter | Excel export, BSD-2-Clause | [Upstream license](https://github.com/jmcnamara/XlsxWriter/blob/main/LICENSE.txt) |

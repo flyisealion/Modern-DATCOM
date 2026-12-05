@@ -1,0 +1,33 @@
+{
+  "method_id": "level_flight_required_cl",
+  "quantity": "Required lift coefficient for steady straight level 1 g flight",
+  "source": "USAF Digital DATCOM",
+  "section": "FLTCON WT; CONV / HEADR / OUTPUT",
+  "page": "Vol. I, namelist FLTCON; executable source lines identify the implementation",
+  "equation": "W/(q*SREF), q=0.7*p*M^2",
+  "figure_table": null,
+  "fortran_routines": [
+    "CONV 5645–5682",
+    "HEADR 11616–11637",
+    "OUTPUT 24161–24167"
+  ],
+  "required_inputs": [
+    "positive total aircraft weight WT",
+    "Mach",
+    "free-stream static pressure",
+    "effective SREF"
+  ],
+  "output": [
+    "CL_required [dimensionless]"
+  ],
+  "units": "W [N], q [Pa], SREF [m²]; mass inputs use standard gravity 9.80665 m/s²",
+  "applicability": "Steady straight and level flight with aerodynamic lift supporting the full weight. One requirement per flight condition; no trim or stall check.",
+  "interpolation": "none",
+  "verification_cases": [
+    "CH650 at 300 m, 180 km/h with a test load of 600 kg",
+    "DIM FT/IN/M/CM",
+    "case inheritance and repeated CASEID",
+    "geometry SCALE"
+  ],
+  "status": "implemented"
+}

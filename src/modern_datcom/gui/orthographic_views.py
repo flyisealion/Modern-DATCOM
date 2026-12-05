@@ -134,7 +134,7 @@ class AircraftThreeView(QWidget):
                     self.draw_image(painter, layer, datum, scale)
                 if self.scene.faces:
                     cx,cy = (sum(a*b for a,b in zip(axis,self.scene.center)) for axis in basis[:2])
-                    self.scene.draw_projection(painter,basis,datum+QPointF(cx,-cy)*scale,scale)
+                    self.scene.draw_projection(painter,basis,datum+QPointF(cx,-cy)*scale,scale,angle_labels=view=="top")
                 if layer and layer.in_front:
                     self.draw_image(painter, layer, datum, scale)
                 painter.restore()

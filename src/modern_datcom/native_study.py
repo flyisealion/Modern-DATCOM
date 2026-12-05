@@ -1,12 +1,13 @@
 """Student study views over printed native results. No coefficient calculations."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 import json
 
 from .native_backend import NativeRunResult, digest, parse_native_output, quantity_unit, table_series
 from .native_preview import read_cases
 from .body_profiles import active_profiles
-from .native_result_labels import configuration_label
+from .control_surface import ControlPairError, validate_pairs
+from .native_result_labels import configuration_label, power_label
 
 BW = "WING-BODY CONFIGURATION"
 BWH = "WING-BODY-HORIZONTAL TAIL CONFIGURATION"
@@ -28,7 +29,24 @@ def check_deck(text):
     if not text.strip() or not text.isascii() or "\0" in text:
         return [Finding(0, "deck", "半角英数字の DATCOM 入力を開くか、教材機を選んでください。", True)]
     issues = []
+    aileron_fields = []
     for i, case in enumerate(cases):
+        if not case.inherited:
+            aileron_fields = []
+        aileron_fields.extend(f for f in case.fields if f.group == "ASYFLP")
+        controls = replace(case, fields=aileron_fields)
+        if controls.scalar("ASYFLP", "STYPE") == 4:
+            count = controls.scalar("ASYFLP", "NDELTA")
+            left = controls.vector("ASYFLP", "DELTAL")
+            right = controls.vector("ASYFLP", "DELTAR")
+            if count not in range(1, 10) or any(len(side) < count or None in side[:int(count)]
+                                                for side in (left, right)):
+                issues.append(Finding(i, "wing", "補助翼の条件数と左右の舵角を確認してください。", True))
+            else:
+                try:
+                    validate_pairs("aileron", zip(left[:int(count)], right[:int(count)]))
+                except ControlPairError as exc:
+                    issues.append(Finding(i, "wing", str(exc), True))
         if case.profile_error:
             issues.append(Finding(i,"body",case.profile_error,True))
         elif case.body_profiles and not case.inherited and len(active_profiles(case))!=len(case.body_profiles):
@@ -78,7 +96,9 @@ def context_label(table):
     heading = table.context.get("configuration") or "構成未印字"
     units = (table.context.get("flight_units_raw") or "").split()
     unit = units[-1] if units else "原文単位不明"
-    return (f"{configuration_label(heading)} ｜ マッハ数 {token(table,'MACH') or '—'} ｜ "
+    power = power_label(table.context)
+    prefix = power + " ｜ " if power else ""
+    return (f"{prefix}{configuration_label(heading)} ｜ マッハ数 {token(table,'MACH') or '—'} ｜ "
             f"重心 X={token(table,'XCG') or '—'}, Z={token(table,'ZCG') or '—'} {unit}")
 
 
@@ -121,7 +141,8 @@ def curve(result, table, quantity, prefix):
 
 def matching(result, anchor, heading, *, refs=True):
     candidates = [t for t in result.output.tables if t.kind == "static" and
-                  t.context.get("configuration") == heading and condition(t,refs=refs) == condition(anchor,refs=refs)]
+                  t.context.get("configuration") == heading and condition(t,refs=refs) == condition(anchor,refs=refs)
+                  and t.context.get("power_effect_lines", {}).keys() == anchor.context.get("power_effect_lines", {}).keys()]
     if len(candidates) != 1:
         raise ValueError("この条件の "+configuration_label(heading)+
                          (" 出力なし" if not candidates else " の表が複数あり、一意に選択できません。"))
