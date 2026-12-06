@@ -1,4 +1,5 @@
 """Read-only live geometry drawings; all geometry comes from the preview model."""
+from ..ui_language import tr
 import math
 from PySide6.QtCore import Qt,QRectF,QPointF,QSize,QObject,Signal
 from PySide6.QtGui import QPainter,QPen,QColor,QPolygonF,QImage
@@ -7,7 +8,7 @@ from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QPushButton,QChec
 from modern_datcom.geometry_preview import build_aircraft_preview,projected_paths,project_point
 
 COLORS={'body':'#748796','wing':'#1979ac','tail':'#23866c','cg':'#bf433d'}
-STATE={'DRAWN':'描画済み','INCOMPLETE':'未入力','INVALID':'入力不正','UNSUPPORTED':'範囲外','NOT_ENABLED':'未使用'}
+STATE={'DRAWN':tr('描画済み'),'INCOMPLETE':tr('未入力'),'INVALID':tr('入力不正'),'UNSUPPORTED':tr('範囲外'),'NOT_ENABLED':tr('未使用')}
 
 
 class PreviewController(QObject):
@@ -25,7 +26,7 @@ class ThreeViewCanvas(QWidget):
     def __init__(self):
         super().__init__();self.model=None;self.zoom=1.;self.pan=QPointF();self.drag=None
         self.stations=True;self.labels=True;self.setMinimumSize(460,430)
-        self.setToolTip('ホイール: 拡大縮小 / 左ドラッグ: 表示移動 / 全体表示で戻す。3図は同じm尺度です。')
+        self.setToolTip(tr('ホイール: 拡大縮小 / 左ドラッグ: 表示移動 / 全体表示で戻す。3図は同じm尺度です。'))
     def set_model(self,model):self.model=model;self.update()
     def fit(self):self.zoom=1.;self.pan=QPointF();self.update()
     def zoom_by(self,factor):self.zoom=max(.2,min(8.,self.zoom*factor));self.update()
@@ -42,14 +43,14 @@ class ThreeViewCanvas(QWidget):
     def render_diagram(self,painter,rect):
         painter.save();painter.setRenderHint(QPainter.RenderHint.Antialiasing);painter.fillRect(rect,QColor('#f5f8fb'))
         w,h=rect.width(),rect.height();painter.setPen(QColor('#193c55'))
-        painter.drawText(QRectF(14,8,w-28,24),Qt.AlignmentFlag.AlignLeft,'入力連動 簡易3面図 — 長さ m / 空力計算結果ではありません')
+        painter.drawText(QRectF(14,8,w-28,24),Qt.AlignmentFlag.AlignLeft,tr('入力連動 簡易3面図 — 長さ m / 空力計算結果ではありません'))
         if self.model is None:painter.restore();return
         m=self.model
-        painter.drawText(QRectF(14,30,w-28,22),Qt.AlignmentFlag.AlignLeft,f'{m.state} / 入力 revision {m.revision} / 共通原点: {m.datum[:55]}')
+        painter.drawText(QRectF(14,30,w-28,22),Qt.AlignmentFlag.AlignLeft,tr('{0} / 入力 revision {1} / 共通原点: {2}').format(m.state, m.revision, m.datum[:55]))
         split=w*.60;mid=h*.60
         panels={'top':QRectF(12,62,split-18,mid-68),'side':QRectF(12,mid+6,split-18,h-mid-46),
                 'front':QRectF(split+6,mid+6,w-split-18,h-mid-46)}
-        titles={'top':'上面（機首が上）  −X ↑ / Y ↔','side':'側面（機首が左）  +X → / +Z ↑','front':'正面（機首から）  +Z ↑ / Y ↔'}
+        titles={'top':tr('上面（機首が上）  −X ↑ / Y ↔'),'side':tr('側面（機首が左）  +X → / +Z ↑'),'front':tr('正面（機首から）  +Z ↑ / Y ↔')}
         data={};scales=[]
         for view,panel in panels.items():
             items=list(projected_paths(m,view));points=[p for _,pp in items for p in pp]
@@ -70,7 +71,7 @@ class ThreeViewCanvas(QWidget):
             painter.setPen(QColor('#193c55'));painter.drawText(panel.adjusted(8,6,-5,-5),Qt.AlignmentFlag.AlignTop,titles[view])
             items,center,extent=data[view]
             if center is None:
-                painter.setPen(QColor('#7c5050'));painter.drawText(panel,Qt.AlignmentFlag.AlignCenter,'描画できる寸法がありません');continue
+                painter.setPen(QColor('#7c5050'));painter.drawText(panel,Qt.AlignmentFlag.AlignCenter,tr('描画できる寸法がありません'));continue
             plot=panel.adjusted(10,32,-10,-14);painter.save();painter.setClipRect(plot)
             def mapped(pt):return QPointF(plot.center().x()+(pt[0]-center[0])*common+self.pan.x(),plot.center().y()-(pt[1]-center[1])*common+self.pan.y())
             # Draw projection centreline (not a guessed body/reference origin).
@@ -102,41 +103,41 @@ class ThreeViewCanvas(QWidget):
                     painter.drawText(QPointF(xx+bar*common+5,yy),f'{bar:g} m')
         legend=QRectF(split+18,64,w-split-34,mid-76)
         painter.setPen(QColor('#193c55'))
-        lines=['表示状態 / 入力寸法']
+        lines=[tr('表示状態 / 入力寸法')]
         for c in m.components:
             lines.append(f'{c.label}: {STATE[c.status]}')
             if c.reasons:lines.append('  '+c.reasons[0][:32]+('…' if len(c.reasons[0])>32 else ''))
             if c.key in ('body','wing','tail') and c.metrics:
                 lines.append('  '+' / '.join(f'{name}: {v:.4g} {unit}' for name,v,unit in c.metrics[:2]))
-        lines+=['','実線: 露出した平面 / 輪郭','破線: 理論延長・1/4弦線・断面','翼厚・ねじり形状・垂直尾翼等は未描画']
+        lines+=['',tr('実線: 露出した平面 / 輪郭'),tr('破線: 理論延長・1/4弦線・断面'),tr('翼厚・ねじり形状・垂直尾翼等は未描画')]
         painter.save();painter.setClipRect(legend)
         painter.drawText(legend,Qt.AlignmentFlag.AlignTop|Qt.TextFlag.TextWordWrap,'\n'.join(lines));painter.restore()
         painter.setPen(QColor('#526674'));painter.drawText(QRectF(14,h-27,w-28,23),Qt.AlignmentFlag.AlignLeft,
-            '簡易幾何プレビュー。図の成立は空力methodの適用・計算成功を意味しません。')
+            tr('簡易幾何プレビュー。図の成立は空力methodの適用・計算成功を意味しません。'))
         painter.restore()
 
     def save_png(self,path):
         image=QImage(1400,1000,QImage.Format.Format_ARGB32);image.fill(QColor('white'))
         p=QPainter(image);self.render_diagram(p,QRectF(0,0,1400,1000));p.end()
-        if not image.save(str(path)):raise OSError('PNGを保存できません')
+        if not image.save(str(path)):raise OSError(tr('PNGを保存できません'))
 
 
 class ThreeViewPanel(QWidget):
     def __init__(self,controller):
         super().__init__();self.controller=controller
         layout=QVBoxLayout(self);layout.setContentsMargins(0,0,0,0)
-        note=QLabel('寸法の入力に連動します。空力・翼型データが未入力でも、形状を特定できる部品から表示します。'
-                    '未入力・不正になった部品の旧図形は残しません。')
+        note=QLabel(tr('寸法の入力に連動します。空力・翼型データが未入力でも、形状を特定できる部品から表示します。'
+                    '未入力・不正になった部品の旧図形は残しません。'))
         note.setWordWrap(True);layout.addWidget(note)
         buttons=QHBoxLayout()
         self.canvas=ThreeViewCanvas()
-        for text,action in (('＋ 拡大',lambda:self.canvas.zoom_by(1.25)),('－ 縮小',lambda:self.canvas.zoom_by(.8)),('全体表示',self.canvas.fit)):
+        for text,action in ((tr('＋ 拡大'),lambda:self.canvas.zoom_by(1.25)),(tr('－ 縮小'),lambda:self.canvas.zoom_by(.8)),(tr('全体表示'),self.canvas.fit)):
             b=QPushButton(text);b.clicked.connect(action);buttons.addWidget(b)
-        self.station_check=QCheckBox('胴体断面線');self.station_check.setChecked(True)
+        self.station_check=QCheckBox(tr('胴体断面線'));self.station_check.setChecked(True)
         self.station_check.toggled.connect(self.set_stations);buttons.addWidget(self.station_check)
-        self.export=QPushButton('PNGに保存');self.export.clicked.connect(self.export_png);buttons.addWidget(self.export)
+        self.export=QPushButton(tr('PNGに保存'));self.export.clicked.connect(self.export_png);buttons.addWidget(self.export)
         layout.addLayout(buttons);layout.addWidget(self.canvas,1)
-        self.details=QTableWidget(0,3);self.details.setHorizontalHeaderLabels(['部品','状態','不足項目・表示の前提'])
+        self.details=QTableWidget(0,3);self.details.setHorizontalHeaderLabels([tr('部品'),tr('状態'),tr('不足項目・表示の前提')])
         self.details.horizontalHeader().setSectionResizeMode(2,QHeaderView.ResizeMode.Stretch)
         self.details.setMaximumHeight(155);self.details.setMinimumHeight(120);layout.addWidget(self.details)
         self.message=QLabel();self.message.setWordWrap(True);layout.addWidget(self.message)
@@ -152,14 +153,14 @@ class ThreeViewPanel(QWidget):
         self.details.resizeRowsToContents()
         self.message.setText(' / '.join(model.notes[1:]))
     def export_png(self):
-        path,_=QFileDialog.getSaveFileName(self,'現在の簡易3面図を保存','aircraft-three-view.png','PNG (*.png)')
+        path,_=QFileDialog.getSaveFileName(self,tr('現在の簡易3面図を保存'),'aircraft-three-view.png','PNG (*.png)')
         if path:
-            try:self.canvas.save_png(path);self.message.setText('保存しました: '+path)
-            except OSError as exc:self.message.setText(str(exc))
+            try:self.canvas.save_png(path);self.message.setText(tr('保存しました: ')+path)
+            except OSError as exc:self.message.setText(tr(str(exc)))
 
 
 class ThreeViewDialog(QDialog):
     def __init__(self,parent,controller):
-        super().__init__(parent);self.setWindowTitle('Modern DATCOM — 入力連動 簡易3面図');self.setModal(False)
+        super().__init__(parent);self.setWindowTitle(tr('Modern DATCOM — 入力連動 簡易3面図'));self.setModal(False)
         self.resize(1150,900);layout=QVBoxLayout(self);self.panel=ThreeViewPanel(controller);layout.addWidget(self.panel)
-        close=QPushButton('閉じる');close.clicked.connect(self.hide);layout.addWidget(close)
+        close=QPushButton(tr('閉じる'));close.clicked.connect(self.hide);layout.addWidget(close)

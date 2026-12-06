@@ -1,4 +1,5 @@
 """Annotated view of the printed Digital DATCOM result fields, Volume I §6.1."""
+from ..ui_language import tr
 from PySide6.QtCore import Qt, QSignalBlocker, Signal
 from PySide6.QtWidgets import (QComboBox, QHeaderView, QHBoxLayout, QLabel,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
@@ -17,9 +18,9 @@ class CoefficientList(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         controls = QHBoxLayout()
-        controls.addWidget(QLabel("迎角 α [°]"))
+        controls.addWidget(QLabel(tr("迎角 α [°]")))
         self.angle = QComboBox()
-        self.angle.setAccessibleName("係数一覧の迎角")
+        self.angle.setAccessibleName(tr("係数一覧の迎角"))
         controls.addWidget(self.angle)
         self.source = QLabel()
         controls.addWidget(self.source)
@@ -49,14 +50,14 @@ class CoefficientList(QWidget):
                 return
             page = "§6.1.4 p.96" if table.kind == "dynamic" else "§6.1.3 pp.94–95"
             self.source.setText("Digital DATCOM Vol. I  " + page)
-            self.source.setToolTip("無次元ピッチ角速度 q c̄/(2V∞)、迎角変化率 α̇ c̄/(2V∞)、"
-                "ロール角速度 p b/(2V∞)、ヨー角速度 r b/(2V∞)。c̄ は基準縦長、b は基準横長。"
-                if table.kind == "dynamic" else "原典の出力名と数学記号の対応")
+            self.source.setToolTip(tr("無次元ピッチ角速度 q c̄/(2V∞)、迎角変化率 α̇ c̄/(2V∞)、"
+                "ロール角速度 p b/(2V∞)、ヨー角速度 r b/(2V∞)。c̄ は基準縦長、b は基準横長。")
+                if table.kind == "dynamic" else tr("原典の出力名と数学記号の対応"))
             self.angle.addItems([r["values"]["ALPHA"]["raw"].strip() for r in table.rows])
             fields = table.columns[1:]
             self.grid.setRowCount(len(fields))
             for row, key in enumerate(fields):
-                symbol, meaning = FIELDS.get(key, ("—", "定義未登録"))
+                symbol, meaning = FIELDS.get(key, ("—", tr("定義未登録")))
                 for col in (MEANING, DATCOM, VALUE, UNIT, STATUS):
                     self.grid.setItem(row, col, QTableWidgetItem())
                 label = QLabel(symbol)
@@ -77,7 +78,7 @@ class CoefficientList(QWidget):
                 item = self.grid.item(row, col)
                 item.setText(value)
                 item.setToolTip(record.meaning if col == MEANING else
-                                f'{record.status} · 原文 {record.source_line} 行')
+                                tr('{0} · 原文 {1} 行').format(record.status, record.source_line))
         self.notify_selection()
 
     def notify_selection(self):

@@ -3,6 +3,7 @@
 Does not change the pinned validation parser or synthesize unprinted derivatives.
 Unreviewed layouts stay in the raw-output sheet instead of receiving guessed units.
 """
+from .ui_language import tr
 from dataclasses import dataclass, replace
 from copy import deepcopy
 
@@ -33,12 +34,12 @@ def quantity_report(output, fixed_stick=None, level_flight=()):
     rows.extend(control_rows(output))
     for flight in level_flight:
         context = dict(output.tables[flight["tables"][0]-1].context,
-                       configuration="機体全体（飛行条件ごとの要求値）", case_id=flight["case_id"])
-        record = CoefficientRecord("<i>C</i><sub>L,req</sub>", "定常水平飛行で機体の全重量を支えるために必要な揚力係数",
+                       configuration=tr("機体全体（飛行条件ごとの要求値）"), case_id=flight["case_id"])
+        record = CoefficientRecord("<i>C</i><sub>L,req</sub>", tr("定常水平飛行で機体の全重量を支えるために必要な揚力係数"),
                                    "CL_required", flight["cl_required"], "dimensionless",
                                    flight["status"], "", None, 0)
-        condition = f"ケース{flight['case_number']} ｜ W/(q Sref) ｜ 重量 {flight['weight_n']:.7g} N"
-        rows.append(QuantityRow("CL_REQUIRED", record, "—", "水平飛行", context, condition, flight))
+        condition = tr('ケース{0} ｜ W/(q Sref) ｜ 重量 {1:.7g} N').format(flight['case_number'], flight['weight_n'])
+        rows.append(QuantityRow("CL_REQUIRED", record, "—", tr("水平飛行"), context, condition, flight))
     if fixed_stick:
         symbols = {q.key: q for q in comparison_quantities()}
         for table in fixed_stick["tables"]:
@@ -48,37 +49,37 @@ def quantity_report(output, fixed_stick=None, level_flight=()):
                 trace = dict(method=fixed_stick["method"], sources=fixed_stick["sources"],
                              reference=reference, **point)
                 columns=[
-                    ("X_NP","x_np",table["unit"],"舵固定の全機中立点（入力原点から後方を正）"),
-                    ("SM","sm_percent","% MAC","舵固定の静的余裕（主翼全体の平均空力翼弦比）")]
+                    ("X_NP","x_np",table["unit"],tr("舵固定の全機中立点（入力原点から後方を正）")),
+                    ("SM","sm_percent","% MAC",tr("舵固定の静的余裕（主翼全体の平均空力翼弦比）"))]
                 if "fixed_cm" in point:
-                    columns.extend([("CM","fixed_cm","dimensionless","全機ピッチングモーメント係数"),
-                                    ("CN","fixed_cn","dimensionless","全機法線力係数")])
+                    columns.extend([("CM","fixed_cm","dimensionless",tr("全機ピッチングモーメント係数")),
+                                    ("CN","fixed_cn","dimensionless",tr("全機法線力係数"))])
                 columns.extend((key,field,"dimensionless",meaning) for key,field,meaning in HELD_LOADS if field in point)
                 for key, field, unit, meaning in columns:
                     is_force = field.startswith("fixed_")
-                    status = "舵固定全機係数" if is_force and point[field] is not None else point["status"]
+                    status = tr("舵固定全機係数") if is_force and point[field] is not None else point["status"]
                     origin = table.get("origin","Original DATCOM")
                     record = CoefficientRecord(symbols[key].symbol, f"{table['control']} ｜ {meaning}", symbols[key].native,
                         point[field], unit, status, "", point["alpha"], 0)
-                    description = (table.get("limits","指定舵角の全機 CM・CN") if is_force and point[field] is not None
+                    description = (table.get("limits",tr("指定舵角の全機 CM・CN")) if is_force and point[field] is not None
                                    else point["reason"])
                     load_reason = point.get("load_trace",{}).get("availability",{}).get(field.removeprefix("fixed_"))
                     if load_reason:
                         description = load_reason
                         if point[field] is None:
-                            status = "対象外"
+                            status = tr("対象外")
                             record = replace(record, status=status)
                     condition = f"{table['control']} ｜ {origin} ｜ {description}"
-                    kind = "舵固定追加解析" + (f"（{origin}）" if table.get("origin") else "")
+                    kind = tr("舵固定追加解析") + (f"（{origin}）" if table.get("origin") else "")
                     rows.append(QuantityRow(key,record,str(table["table"]),kind,context,condition,trace))
         for item in fixed_stick.get("cg_ranges", ()):
             number = item["table"]
             context = output.tables[number-1].context
-            schedule = "全非負迎角共通" if item["alpha"] is None else "指定迎角"
-            for field,label,sub in (("forward","前限","min"),("aft","後限","max")):
-                record = CoefficientRecord(f"<i>x</i><sub>CG,{sub}</sub>", f"{schedule}の重心{label}（条件付き推算）",
-                    "—（追加解析）", item[field], item["unit"], item["status"], "", item["alpha"], 0)
-                rows.append(QuantityRow("CG_RANGE",record,str(number),"舵固定追加解析・重心範囲",context,
+            schedule = tr("全非負迎角共通") if item["alpha"] is None else tr("指定迎角")
+            for field,label,sub in (("forward",tr("前限"),"min"),("aft",tr("後限"),"max")):
+                record = CoefficientRecord(f"<i>x</i><sub>CG,{sub}</sub>", tr('{0}の重心{1}（条件付き推算）').format(schedule, label),
+                    tr("—（追加解析）"), item[field], item["unit"], item["status"], "", item["alpha"], 0)
+                rows.append(QuantityRow("CG_RANGE",record,str(number),tr("舵固定追加解析・重心範囲"),context,
                     schedule+" ｜ "+item["reason"],item))
     present = {row.key for row in rows}
     for item in comparison_quantities():
@@ -86,11 +87,11 @@ def quantity_report(output, fixed_stick=None, level_flight=()):
             continue
         if item.key == "CG_RANGE" and fixed_stick and fixed_stick.get("automatic_controls"):
             rows.append(QuantityRow(item.key,CoefficientRecord(item.symbol,item.meaning,item.native,None,
-                item.unit,"対象外","",None,0),"—","舵固定追加解析・重心範囲",{},
-                "全機の昇降舵ケースに異なる舵角を2点以上と非負迎角を3点以上指定してください。"))
+                item.unit,tr("対象外"),"",None,0),"—",tr("舵固定追加解析・重心範囲"),{},
+                tr("全機の昇降舵ケースに異なる舵角を2点以上と非負迎角を3点以上指定してください。")))
             continue
         rows.append(QuantityRow(item.key, CoefficientRecord(item.symbol, item.meaning, item.native, None,
-            item.unit, item.missing_status, "", None, 0), "—", "availability", {}, "今回の実行全体"))
+            item.unit, item.missing_status, "", None, 0), "—", "availability", {}, tr("今回の実行全体")))
     return tuple(rows)
 
 

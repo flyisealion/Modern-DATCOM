@@ -1,4 +1,9 @@
-Modern DATCOM 0.2.21 — Original Digital DATCOM GUI
+Modern DATCOM 0.2.22 — Original Digital DATCOM GUI
+
+Select Language / 言語 → English. An empty workbench reopens in English. If a project is open, save your work and restart when ready.
+To try a calculation, choose File → Open → Sample aircraft → CH650, press F5, then open Results and plots.
+表示言語は「Language / 言語」から選べます。再起動後も選択を保持します。
+
 
 「開く」→「入力チェック」→「計算」（F5）の順に操作します。結果画面の左側でケースと機体構成を選び、右側で係数表とグラフを確認します。「表示」→「結果のケースツリーを表示」を外すと、出力表を上の選択欄で切り替えながら係数表を広く表示できます。
 舵角別の全機解析は「計算」右の▼または「解析」から、舵自由・重心限界図と計算エンジン・実行設定は「解析」から開けます。原文と警告は「計算記録」にあります。Excel出力はツールバー、CSV・JSON・原文の一括保存は「結果」メニューにあります。

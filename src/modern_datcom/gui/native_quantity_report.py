@@ -1,4 +1,5 @@
 """Searchable all-quantity view backed by the same records as Excel export."""
+from ..ui_language import tr
 from PySide6.QtCore import Qt, QAbstractTableModel, QModelIndex, QSortFilterProxyModel, Signal
 from PySide6.QtGui import QTextDocument, QAbstractTextDocumentLayout, QPalette, QColor
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QLineEdit, QLabel, QTableView,
@@ -8,7 +9,7 @@ from ..native_quantity_report import quantity_report
 from ..native_result_catalog import HEADERS, symbol_parts
 from ..native_result_labels import KINDS, case_label, configuration_label
 
-REPORT_HEADERS = (*HEADERS, "迎角 α [deg]", "マッハ数", "対象・機体構成", "ケース名", "出力種別", "操舵・動力等の条件", "原文行")
+REPORT_HEADERS = (*HEADERS, tr("迎角 α [deg]"), tr("マッハ数"), tr("対象・機体構成"), tr("ケース名"), tr("出力種別"), tr("操舵・動力等の条件"), tr("原文行"))
 
 
 class QuantityReportModel(QAbstractTableModel):
@@ -43,7 +44,7 @@ class QuantityReportModel(QAbstractTableModel):
         if role == Qt.ItemDataRole.ToolTipRole:
             if index.column() in (8,9,10):
                 return (entry.context.get("configuration"), entry.context.get("case_id"), entry.kind)[index.column()-8]
-            return f"{record.meaning}\n{record.display_status}\n原文行: {record.source_line or 'なし'}"
+            return tr('{0}\n{1}\n原文行: {2}').format(record.meaning, record.display_status, record.source_line or tr('なし'))
         if role == Qt.ItemDataRole.DisplayRole:
             heading = entry.context.get("configuration")
             title = entry.context.get("case_id")
@@ -84,9 +85,9 @@ class QuantityReportView(QWidget):
         super().__init__()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(QLabel("全ケース・全迎角。「動力込み」「フラップ」「ロール」「静的余裕」「重心範囲」などで検索できます。"))
+        layout.addWidget(QLabel(tr("全ケース・全迎角。「動力込み」「フラップ」「ロール」「静的余裕」「重心範囲」などで検索できます。")))
         self.search = QLineEdit()
-        self.search.setPlaceholderText("量・意味・DATCOM記号・構成などで検索")
+        self.search.setPlaceholderText(tr("量・意味・DATCOM記号・構成などで検索"))
         layout.addWidget(self.search)
         self.model = QuantityReportModel()
         self.proxy = QSortFilterProxyModel(self)

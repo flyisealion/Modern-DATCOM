@@ -3,6 +3,7 @@
 All vertices use the aircraft preview datum in metres (+X aft, +Y right, +Z up).
 Two-vertex primitives are dimension guides. No aerodynamic results are inferred.
 """
+from .ui_language import tr
 from dataclasses import dataclass, replace
 from math import cos, isfinite, pi, radians, sin, sqrt, tan
 
@@ -60,12 +61,12 @@ def _propeller(number, metre, centers, angle, notes):
     measured = [(station, width*metre) for station,width in zip((.3,.6,.9),widths) if width is not None]
     blades = count is not None and count.is_integer() and 1 <= count <= 64
     if not blades:
-        notes.append("回転円のみ。羽根を表示するには NOPBPE に1～64の整数を指定（描画上限）。")
+        notes.append(tr("回転円のみ。羽根を表示するには NOPBPE に1～64の整数を指定（描画上限）。"))
     elif not measured:
-        notes.append("ブレード幅未指定。羽根の枚数・半径を線で表示。")
+        notes.append(tr("ブレード幅未指定。羽根の枚数・半径を線で表示。"))
     else:
-        notes.append("羽根輪郭は指定幅を直線補間。根元・先端は模式。"
-                     + ("75%半径の翼角を代表値として使用。" if pitch is not None else "翼角未指定のため回転面に投影。"))
+        notes.append(tr("羽根輪郭は指定幅を直線補間。根元・先端は模式。")
+                     + (tr("75%半径の翼角を代表値として使用。") if pitch is not None else tr("翼角未指定のため回転面に投影。")))
     c, s = cos(angle), sin(angle)
     beta = radians(pitch or 0.)
     x, z = number("PHALOC")*metre, number("PHVLOC")*metre
@@ -103,18 +104,18 @@ def _jet(number, metre, centers, angle, notes):
     if xi is not None:
         xi *= metre
         if xi >= xe or not -pi/2 < angle < pi/2:
-            raise ValueError("吸入口は噴出口より前方、取付角は前向きに設定してください")
+            raise ValueError(tr("吸入口は噴出口より前方、取付角は前向きに設定してください"))
     if area is not None and xi is not None:
-        notes.append("吸入口は JINLTA と等面積の円。")
+        notes.append(tr("吸入口は JINLTA と等面積の円。"))
     if xi is not None and area is not None and radius is not None:
-        notes.append("外形は吸入口と噴出口を結ぶ模式形状。")
+        notes.append(tr("外形は吸入口と噴出口を結ぶ模式形状。"))
     else:
-        notes.append("入力済みの断面・軸のみ。外形には JIALOC・JINLTA・JERAD が必要。")
+        notes.append(tr("入力済みの断面・軸のみ。外形には JIALOC・JINLTA・JERAD が必要。"))
     if spread is not None and not 0 <= spread < 90:
-        notes.append("JEANGL のガイドを省略（0度以上90度未満で表示）。")
+        notes.append(tr("JEANGL のガイドを省略（0度以上90度未満で表示）。"))
         spread = None
     if spread is not None and radius is not None:
-        notes.append("破線は噴流角の方向。線の長さは模式。")
+        notes.append(tr("破線は噴流角の方向。線の長さは模式。"))
     geometry = []
     for y in centers:
         exit_center = (xe,y,ze)
@@ -148,39 +149,39 @@ def propulsion_preview(case, group):
     if not group:
         return PropulsionPreview()
     prop = group == "PROPWR"
-    name = "プロペラ" if prop else "ジェット"
+    name = tr("プロペラ") if prop else tr("ジェット")
     fields = {f.name.split("(")[0] for f in case.fields if f.group == group}
     def number(key, *, optional=False, positive=False):
         if key not in fields and optional:
             return None
         value = case.scalar(group,key)
         if value is None or not isfinite(value) or (positive and value <= 0):
-            raise ValueError(f"{key} に{'正の' if positive else ''}数値を指定してください")
+            raise ValueError(tr('{0} に{1}数値を指定してください').format(key, tr('正の') if positive else ''))
         return value
     notes = []
     try:
         if case.unit not in ("ft","in","m","cm"):
-            raise ValueError("DIM の長さ単位を確認してください")
+            raise ValueError(tr("DIM の長さ単位を確認してください"))
         metre = METRES[case.unit]
         count_key, lateral, incidence = (("NENGSP","YP","AIETLP") if prop else ("NENGSJ","JELLOC","AIETLJ"))
         count = number(count_key)
         if count not in (1,2):
-            raise ValueError(f"{count_key} は1または2を指定してください")
+            raise ValueError(tr('{0} は1または2を指定してください').format(count_key))
         y = number(lateral,optional=count == 1)
         if y is None:
-            notes.append(f"{lateral} 未指定：中心線上に仮表示。")
+            notes.append(tr('{0} 未指定：中心線上に仮表示。').format(lateral))
             y = 0.
         if count == 2 and y == 0:
-            raise ValueError(f"双発の左右位置 {lateral} を指定してください")
+            raise ValueError(tr('双発の左右位置 {0} を指定してください').format(lateral))
         centers = (y*metre,) if count == 1 else (-abs(y)*metre,abs(y)*metre)
         angle = number(incidence, optional=True)
         if angle is None:
-            notes.append(f"{incidence} 未指定：0°で仮表示。")
+            notes.append(tr('{0} 未指定：0°で仮表示。').format(incidence))
         if prop:
             crot = next((f.value.strip().upper() for f in reversed(case.fields)
                          if f.group == group and f.name == "CROT"), "")
             if crot in (".TRUE.", "T"):
-                notes.append("反転プロペラ指定あり。回転方向と前後段の間隔は表示対象外。")
+                notes.append(tr("反転プロペラ指定あり。回転方向と前後段の間隔は表示対象外。"))
         builder = _propeller if prop else _jet
         geometry, signs = [], []
         for i, center in enumerate(centers):
@@ -188,9 +189,9 @@ def propulsion_preview(case, group):
             geometry.extend(instance)
             signs.extend([(-1 if count == 2 and i == 0 else 1)] * len(instance))
         if not geometry:
-            raise ValueError("描画できる寸法が不足しています")
+            raise ValueError(tr("描画できる寸法が不足しています"))
         if not all(isfinite(v) for _, primitive in geometry for point in primitive for v in point):
-            raise ValueError("形状座標が有限範囲を超えています")
-        return PropulsionPreview(tuple(geometry), (f"{name} {int(count)}基", *notes), tuple(signs))
+            raise ValueError(tr("形状座標が有限範囲を超えています"))
+        return PropulsionPreview(tuple(geometry), (tr('{0} {1}基').format(name, int(count)), *notes), tuple(signs))
     except ValueError as error:
-        return PropulsionPreview(notices=(f"{name}未描画：{error}",))
+        return PropulsionPreview(notices=(tr('{0}未描画：{1}').format(name, error),))

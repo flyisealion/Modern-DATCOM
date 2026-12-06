@@ -1,4 +1,5 @@
 """Colour cues for the two ways to specify values in the Original workbench."""
+from ..ui_language import tr
 from enum import Enum
 
 from PySide6.QtCore import Qt
@@ -9,8 +10,8 @@ from ..native_geometry_edit import ENGINE_FIELDS, GROUPS, LOCATIONS, STATIONS, s
 
 
 class InputKind(Enum):
-    COMPONENT = ("部品設定と連動", "#d8effa", "#123b52")
-    SEPARATE = ("個別入力", "#fff0cc", "#493308")
+    COMPONENT = (tr("部品設定と連動"), "#d8effa", "#123b52")
+    SEPARATE = (tr("個別入力"), "#fff0cc", "#493308")
 
     def __init__(self, label, background, foreground):
         self.label = label
@@ -36,10 +37,10 @@ def input_kind(group, name):
 
 
 def input_legend():
-    legend = QLabel("入力値の色　" + "　".join(
+    legend = QLabel(tr("入力値の色　") + "　".join(
         f'<span style="{kind.colors()}">　{kind.label}　</span>' for kind in InputKind))
-    legend.setToolTip("水色：部品エディターで設定する寸法・取付位置・断面・翼型。"
-                      "淡黄色：飛行条件・重心・基準量・翼型の空力特性など、個別に指定する値。")
+    legend.setToolTip(tr("水色：部品エディターで設定する寸法・取付位置・断面・翼型。"
+                      "淡黄色：飛行条件・重心・基準量・翼型の空力特性など、個別に指定する値。"))
     return legend
 
 

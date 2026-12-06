@@ -1,4 +1,5 @@
 """Direct manipulation of station contour vertices in a rear-facing section view."""
+from ..ui_language import tr
 from math import isfinite
 
 from PySide6.QtCore import QPointF, Qt, QSignalBlocker, Signal
@@ -40,7 +41,7 @@ class ProfileCanvas(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.fillRect(self.rect(),QColor("#f3f7f9"))
         painter.setPen(QColor("#203c50"))
-        painter.drawText(10,20,"断面（後方から）　　+Z ↑　 +Y →")
+        painter.drawText(10,20,tr("断面（後方から）　　+Z ↑　 +Y →"))
         mid=self.width()/2
         painter.setPen(QPen(QColor("#8a9ea7"),1,Qt.PenStyle.DashLine))
         painter.drawLine(QPointF(mid,27),QPointF(mid,self.height()-8))
@@ -97,12 +98,12 @@ class ProfileCanvas(QWidget):
 class ProfileDialog(QDialog):
     def __init__(self,parent,points,unit,station):
         super().__init__(parent)
-        self.setWindowTitle(f"胴体断面 {station} の輪郭点")
+        self.setWindowTitle(tr('胴体断面 {0} の輪郭点').format(station))
         self.resize(795,505)
         self.points=list(map(tuple,points))
         self.unit=unit
         layout=QVBoxLayout(self)
-        note=QLabel("右半分の点を上から下へ配置します。左半分は自動で鏡映します。同じ高さの点を並べると水平な床や天井になります。")
+        note=QLabel(tr("右半分の点を上から下へ配置します。左半分は自動で鏡映します。同じ高さの点を並べると水平な床や天井になります。"))
         note.setWordWrap(True)
         layout.addWidget(note)
         row=QHBoxLayout()
@@ -110,22 +111,22 @@ class ProfileDialog(QDialog):
         self.canvas=ProfileCanvas()
         row.addWidget(self.canvas,3)
         self.table=QTableWidget(0,2)
-        self.table.setHorizontalHeaderLabels([f"横 Y [{unit}]",f"高さ Z [{unit}]"])
+        self.table.setHorizontalHeaderLabels([tr('横 Y [{0}]').format(unit),tr('高さ Z [{0}]').format(unit)])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         row.addWidget(self.table,2)
         buttons=QHBoxLayout()
         layout.addLayout(buttons)
-        for label,slot in (("辺に点を追加",self.insert_midpoint),("点を削除",self.remove),
-                           ("平床・角丸から編集",lambda:self.template(True)),
-                           ("楕円から編集",lambda:self.template(False))):
+        for label,slot in ((tr("辺に点を追加"),self.insert_midpoint),(tr("点を削除"),self.remove),
+                           (tr("平床・角丸から編集"),lambda:self.template(True)),
+                           (tr("楕円から編集"),lambda:self.template(False))):
             button=QPushButton(label)
             button.clicked.connect(slot)
             buttons.addWidget(button)
         self.status=QLabel()
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
-        tip=QLabel("点をドラッグするか表に座標を入力します。辺をダブルクリックして点を追加できます。"
-                   "確定すると各断面の半幅・面積・周長・上下端が DATCOM の入力になります。")
+        tip=QLabel(tr("点をドラッグするか表に座標を入力します。辺をダブルクリックして点を追加できます。"
+                   "確定すると各断面の半幅・面積・周長・上下端が DATCOM の入力になります。"))
         tip.setWordWrap(True)
         layout.addWidget(tip)
         self.buttons=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel)
@@ -159,10 +160,10 @@ class ProfileDialog(QDialog):
         self.select(min(self.canvas.selected,len(self.points)-1))
         try:
             m=measures(self.points)
-            self.status.setText(f"半幅 {m['R']:.6g} {self.unit}　 面積 {m['S']:.6g} {self.unit}²　 周長 {m['P']:.6g} {self.unit}")
+            self.status.setText(tr('半幅 {0:.6g} {1}\u3000 面積 {2:.6g} {3}²\u3000 周長 {4:.6g} {5}').format(m['R'], self.unit, m['S'], self.unit, m['P'], self.unit))
             self.buttons.button(QDialogButtonBox.Ok).setEnabled(True)
         except ValueError as exc:
-            self.status.setText(str(exc))
+            self.status.setText(tr(str(exc)))
             self.buttons.button(QDialogButtonBox.Ok).setEnabled(False)
 
     def move_point(self,i,y,z):
@@ -176,7 +177,7 @@ class ProfileDialog(QDialog):
                 raise ValueError
         except ValueError:
             self.refresh()
-            self.status.setText("有限の数値を入力してください。")
+            self.status.setText(tr("有限の数値を入力してください。"))
             return
         i=item.row()
         y,z=self.points[i]
@@ -184,7 +185,7 @@ class ProfileDialog(QDialog):
 
     def insert_edge(self,i,y,z):
         if len(self.points)>=64:
-            self.status.setText("輪郭点は片側64点までです。")
+            self.status.setText(tr("輪郭点は片側64点までです。"))
             return
         self.points.insert(i+1,(y,z))
         self.canvas.selected=i+1
@@ -200,7 +201,7 @@ class ProfileDialog(QDialog):
             del self.points[i]
             self.refresh()
         else:
-            self.status.setText("途中の輪郭点を選択してください。上端・下端と最低3点を保持します。")
+            self.status.setText(tr("途中の輪郭点を選択してください。上端・下端と最低3点を保持します。"))
 
     def template(self,flat):
         hi=max(z for y,z in self.points)

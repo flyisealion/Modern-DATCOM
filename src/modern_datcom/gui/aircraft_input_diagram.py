@@ -1,4 +1,7 @@
 """Read-only measurement guide with navigation into the existing central draft."""
+from ..ui_language import LANGUAGE, tr, translated_guide
+from xml.etree import ElementTree
+from PySide6.QtCore import QByteArray
 import html
 import json
 from pathlib import Path
@@ -22,7 +25,7 @@ class OriginalFigureCanvas(QGraphicsView):
     """Literal local reference page, no input markers or geometry calculations."""
     def __init__(self):
         super().__init__();self.setScene(QGraphicsScene(self))
-        self.setAccessibleName('Digital DATCOM原典の図と定義表。拡大・移動できます。')
+        self.setAccessibleName(tr('Digital DATCOM原典の図と定義表。拡大・移動できます。'))
         self.setBackgroundBrush(QBrush(QColor('white')))
         self.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
@@ -43,7 +46,7 @@ class DiagramCanvas(QGraphicsView):
 
     def __init__(self):
         super().__init__();self.setScene(QGraphicsScene(self));self.markers={}
-        self.setAccessibleName('機体寸法の説明図。番号を選択。右の一覧からも選択できます。')
+        self.setAccessibleName(tr('機体寸法の説明図。番号を選択。右の一覧からも選択できます。'))
         self.setBackgroundBrush(QBrush(QColor('white')))
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.setMinimumSize(420,270);self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
@@ -51,6 +54,12 @@ class DiagramCanvas(QGraphicsView):
     def load_page(self,path,bindings):
         self.scene().clear();self.markers={}
         item=QGraphicsSvgItem(str(path))
+        if LANGUAGE == "en":
+            xml = ElementTree.parse(path)
+            for node in xml.iter():
+                if node.text and node.tag.rsplit("}", 1)[-1] in ("text", "tspan", "title", "desc"):
+                    node.text = tr(node.text)
+            item.renderer().load(QByteArray(ElementTree.tostring(xml.getroot(), encoding="utf-8")))
         if not item.renderer().isValid():raise ValueError('Invalid input-guide SVG: '+str(path))
         self.scene().addItem(item);self.scene().setSceneRect(QRectF(0,0,840,500))
         for row in bindings:
@@ -81,61 +90,61 @@ class DiagramCanvas(QGraphicsView):
 class AircraftInputDiagram(QDialog):
     def __init__(self,owner):
         super().__init__(owner);self.owner=owner;self.root=Path(owner.root)
-        self.data=json.loads((self.root/GUIDE_DIR/'guide.json').read_text(encoding='utf8'))
-        self.setWindowTitle('機体寸法のポンチ絵 — DATCOM原典と入力欄');self.resize(1240,820)
+        self.data=translated_guide(json.loads((self.root/GUIDE_DIR/'guide.json').read_text(encoding='utf8')))
+        self.setWindowTitle(tr('機体寸法のポンチ絵 — DATCOM原典と入力欄'));self.resize(1240,820)
         self.setMinimumSize(780,600)
         layout=QVBoxLayout(self)
-        heading=QLabel('① 図の番号／一覧を選ぶ　→　② 測定方法を確認　→　③「入力欄へ移動」')
+        heading=QLabel(tr('① 図の番号／一覧を選ぶ　→　② 測定方法を確認　→　③「入力欄へ移動」'))
         heading.setWordWrap(True);layout.addWidget(heading)
-        note=QLabel('Digital DATCOM Volume IのFigures 5–8に沿う説明図です。「原典図」で元の図・定義表も確認できます。'
-                    ' 入力中の形状を描く3面図とは別です。原典の全機能への対応を意味しません。')
+        note=QLabel(tr('Digital DATCOM Volume IのFigures 5–8に沿う説明図です。「原典図」で元の図・定義表も確認できます。'
+                    ' 入力中の形状を描く3面図とは別です。原典の全機能への対応を意味しません。'))
         note.setWordWrap(True);layout.addWidget(note)
         self.tabs=QTabWidget();layout.addWidget(self.tabs,1)
         page=QWidget();content=QVBoxLayout(page);bar=QHBoxLayout()
-        self.page_picker=QComboBox();self.page_picker.setAccessibleName('図の種類')
+        self.page_picker=QComboBox();self.page_picker.setAccessibleName(tr('図の種類'))
         for p in self.data['pages']:self.page_picker.addItem(p['title'],p['id'])
         bar.addWidget(self.page_picker,1)
-        for label,factor in [('＋ 拡大',1.25),('－ 縮小',.8)]:
+        for label,factor in [(tr('＋ 拡大'),1.25),(tr('－ 縮小'),.8)]:
             b=QPushButton(label);b.clicked.connect(lambda _,v=factor:self.canvas.scale(v,v));bar.addWidget(b)
-        fit=QPushButton('全体表示');fit.clicked.connect(lambda:self.canvas.fit_diagram());bar.addWidget(fit)
-        original=QPushButton('原典図を確認');original.clicked.connect(lambda:self.tabs.setCurrentIndex(1));bar.addWidget(original)
+        fit=QPushButton(tr('全体表示'));fit.clicked.connect(lambda:self.canvas.fit_diagram());bar.addWidget(fit)
+        original=QPushButton(tr('原典図を確認'));original.clicked.connect(lambda:self.tabs.setCurrentIndex(1));bar.addWidget(original)
         content.addLayout(bar);split=QSplitter();self.canvas=DiagramCanvas();split.addWidget(self.canvas)
-        self.fields=QListWidget();self.fields.setAccessibleName('図の番号と実際の入力欄')
+        self.fields=QListWidget();self.fields.setAccessibleName(tr('図の番号と実際の入力欄'))
         self.fields.setMinimumWidth(280);split.addWidget(self.fields);split.setSizes([820,340]);content.addWidget(split,1)
         self.details=QTextBrowser();self.details.setOpenExternalLinks(False);self.details.setMaximumHeight(215)
         self.details.setMinimumHeight(155);content.addWidget(self.details)
-        nav=QHBoxLayout();self.target=QComboBox();self.target.setAccessibleName('移動する入力欄')
-        nav.addWidget(self.target,1);self.go=QPushButton('入力欄へ移動');self.go.clicked.connect(self.navigate)
-        nav.addWidget(self.go);content.addLayout(nav);self.tabs.addTab(page,'図から入力する')
+        nav=QHBoxLayout();self.target=QComboBox();self.target.setAccessibleName(tr('移動する入力欄'))
+        nav.addWidget(self.target,1);self.go=QPushButton(tr('入力欄へ移動'));self.go.clicked.connect(self.navigate)
+        nav.addWidget(self.go);content.addLayout(nav);self.tabs.addTab(page,tr('図から入力する'))
         original_page=QWidget();original_layout=QVBoxLayout(original_page);original_bar=QHBoxLayout()
-        self.original_picker=QComboBox();self.original_picker.setAccessibleName('DATCOM原典図の選択')
+        self.original_picker=QComboBox();self.original_picker.setAccessibleName(tr('DATCOM原典図の選択'))
         for p in self.data['original_pages']:self.original_picker.addItem(p['figure']+' — '+p['title'],p['id'])
         original_bar.addWidget(self.original_picker,1)
         self.original_canvas=OriginalFigureCanvas()
-        for label,factor in [('＋ 拡大',1.4),('－ 縮小',1/1.4)]:
+        for label,factor in [(tr('＋ 拡大'),1.4),(tr('－ 縮小'),1/1.4)]:
             b=QPushButton(label);b.clicked.connect(lambda _,v=factor:self.original_canvas.scale(v,v));original_bar.addWidget(b)
-        original_fit=QPushButton('全体表示');original_fit.clicked.connect(self.original_canvas.fit_diagram)
+        original_fit=QPushButton(tr('全体表示'));original_fit.clicked.connect(self.original_canvas.fit_diagram)
         original_bar.addWidget(original_fit);original_layout.addLayout(original_bar)
         self.original_caption=QLabel();self.original_caption.setWordWrap(True);original_layout.addWidget(self.original_caption)
         original_layout.addWidget(self.original_canvas,1)
-        original_note=QLabel('原典ページの画像です。未対応の折れ曲がり翼・垂直尾翼等も原図のまま含みます。'
-                            ' 入力する欄は「図から入力する」で確認してください。拡大後はドラッグで移動できます。')
+        original_note=QLabel(tr('原典ページの画像です。未対応の折れ曲がり翼・垂直尾翼等も原図のまま含みます。'
+                            ' 入力する欄は「図から入力する」で確認してください。拡大後はドラッグで移動できます。'))
         original_note.setWordWrap(True);original_layout.addWidget(original_note)
-        self.tabs.addTab(original_page,'DATCOM原典図・定義表')
+        self.tabs.addTab(original_page,tr('DATCOM原典図・定義表'))
         self.original_picker.currentIndexChanged.connect(self.change_original)
         compare=QTextBrowser();compare.setOpenExternalLinks(False)
         esc=html.escape
-        compare.setHtml('<h2>DATCOM原典と本ソフトの対応</h2><p>Volume Iの入力図を基準に、'
+        compare.setHtml(tr('<h2>DATCOM原典と本ソフトの対応</h2><p>Volume Iの入力図を基準に、'
             '測定起点・寸法線・記号を合わせています。日本語、青い番号、角度・断面の拡大補助図を追加しています。</p>'
-            '<table border="1" cellpadding="8"><tr><th>参照図の量</th><th>本ソフト</th><th>注意</th></tr>'+
+            '<table border="1" cellpadding="8"><tr><th>参照図の量</th><th>本ソフト</th><th>注意</th></tr>')+
             ''.join('<tr>'+''.join('<td>'+esc(t)+'</td>' for t in row)+'</tr>' for row in self.data['differences'])+
             '</table><p>'+esc(self.data['attribution'])+'</p><p>'+esc(self.data['source_url'])+'</p>'+
-            '<p>原典画像は配布版に同梱し、インターネット接続なしでも確認できます。'
-            '原図の数値を自動入力する機能ではありません。</p>')
-        self.tabs.addTab(compare,'参照図との違い・未対応項目')
-        footer=QHBoxLayout();ref=QPushButton('Digital DATCOMの配布元を開く')
+            tr('<p>原典画像は配布版に同梱し、インターネット接続なしでも確認できます。'
+            '原図の数値を自動入力する機能ではありません。</p>'))
+        self.tabs.addTab(compare,tr('参照図との違い・未対応項目'))
+        footer=QHBoxLayout();ref=QPushButton(tr('Digital DATCOMの配布元を開く'))
         ref.clicked.connect(lambda:QDesktopServices.openUrl(QUrl(self.data['source_url'])))
-        footer.addWidget(ref);footer.addStretch();close=QPushButton('閉じる');close.clicked.connect(self.hide)
+        footer.addWidget(ref);footer.addStretch();close=QPushButton(tr('閉じる'));close.clicked.connect(self.hide)
         footer.addWidget(close);layout.addLayout(footer)
         self.page_picker.currentIndexChanged.connect(self.change_page)
         self.fields.currentRowChanged.connect(self.select_row);self.canvas.selected.connect(self.select_key)
@@ -159,7 +168,7 @@ class AircraftInputDiagram(QDialog):
         p=self.data['original_pages'][index]
         self.original_canvas.load_page(self.root/GUIDE_DIR/p['image'])
         self.original_caption.setText('Digital DATCOM Volume I — '+p['figure']+
-            ' / PDF通算 '+str(p['physical_page'])+'ページ / 印刷ページ '+p['printed_page']+
+            tr(' / PDF通算 ')+str(p['physical_page'])+tr('ページ / 印刷ページ ')+p['printed_page']+
             ' / AFFDL-TR-79-3032 (ADA086557)')
 
     def select_key(self,key):
@@ -180,15 +189,15 @@ class AircraftInputDiagram(QDialog):
         row=self.page['bindings'][index];key=row['key'];f=self.owner.guidance.fields[key]
         m=self.owner.draft.metadata[key];tab=self.owner.tab_for(key,m);esc=html.escape
         unit=f['unit'];length=self.owner.draft.get('length_unit')
-        suffix=('（現在の長さ単位：'+(str(length) if length else '未選択・m/ftを選ぶ')+'）') if 'length' in unit else ''
-        value=self.owner.draft.display_text(key) if not key.startswith('derived.') else '既存Geometryの読取専用値'
-        tail_note='尾翼を入力する場合はAircraft Input上部のInclude horizontal tailを明示的に選択してください。' if key.startswith('horizontal_tail') and self.owner.draft.get('horizontal_tail') is None else ''
+        suffix=(tr('（現在の長さ単位：')+(str(length) if length else tr('未選択・m/ftを選ぶ'))+'）') if 'length' in unit else ''
+        value=self.owner.draft.display_text(key) if not key.startswith('derived.') else tr('既存Geometryの読取専用値')
+        tail_note=tr('尾翼を入力する場合はAircraft Input上部のInclude horizontal tailを明示的に選択してください。') if key.startswith('horizontal_tail') and self.owner.draft.get('horizontal_tail') is None else ''
         self.details.setHtml('<h3 style="margin:2px">'+esc(row['mark']+'  '+f['label']['ja'])+'</h3>'+
-            '<p><b>入力先：</b>Aircraft Input → '+esc(tab)+' → '+esc(f['label']['ja'])+
-            '<br><b>欄ID：</b>'+esc(key)+'　 <b>単位：</b>'+esc(unit+suffix)+
-            '<br><b>測る量：</b>'+esc(row['measure'])+'<br><b>注意：</b>'+esc(row['note'])+
-            '<br><b>現在の入力：</b>'+esc(value or '未入力')+
-            '<br><b>原典：</b>Digital DATCOM Volume I / '+esc(', '.join(
+            tr('<p><b>入力先：</b>Aircraft Input → ')+esc(tab)+' → '+esc(f['label']['ja'])+
+            tr('<br><b>欄ID：</b>')+esc(key)+tr('　 <b>単位：</b>')+esc(unit+suffix)+
+            tr('<br><b>測る量：</b>')+esc(row['measure'])+tr('<br><b>注意：</b>')+esc(row['note'])+
+            tr('<br><b>現在の入力：</b>')+esc(value or tr('未入力'))+
+            tr('<br><b>原典：</b>Digital DATCOM Volume I / ')+esc(', '.join(
                 p['figure']+' (PDF '+str(p['physical_page'])+', p.'+p['printed_page']+')'
                 for p in self.data['original_pages'] if p['id'] in self.page['source_ids']))+
             '</p><p>'+esc(tail_note)+'</p>')

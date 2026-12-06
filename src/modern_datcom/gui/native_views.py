@@ -1,4 +1,5 @@
-﻿"""Native deck editing companion and condition-based results navigation."""
+"""Native deck editing companion and condition-based results navigation."""
+from ..ui_language import tr, translated_guide
 import json
 from concurrent.futures import ThreadPoolExecutor
 from PySide6.QtCore import Qt, QSignalBlocker, QTimer
@@ -25,7 +26,7 @@ from ..native_weight import WEIGHT_CHOICES, deck_force_unit, weight_value
 from ..native_cards import decimal_field, next_array_field
 
 _section_reader = ThreadPoolExecutor(max_workers=1, thread_name_prefix="datcom-section")
-SURFACES = {"wing":("主翼","W"), "tail":("水平尾翼","H"), "vertical":("垂直尾翼","V"), "ventral":("腹びれ","F")}
+SURFACES = {"wing":(tr("主翼"),"W"), "tail":(tr("水平尾翼"),"H"), "vertical":(tr("垂直尾翼"),"V"), "ventral":(tr("腹びれ"),"F")}
 
 
 class UnitButton(QToolButton):
@@ -76,7 +77,7 @@ class DeckInspector(QWidget):
         self.input_tabs=tabs
         layout.addWidget(tabs, 1)
         self.shape = QDialog(owner, Qt.WindowType.Window)
-        self.shape.setWindowTitle("Modern DATCOM — 入力形状")
+        self.shape.setWindowTitle(tr("Modern DATCOM — 入力形状"))
         self.shape.resize(1080,670)
         sl = QVBoxLayout(self.shape)
         self.shape_case = QLabel()
@@ -89,46 +90,46 @@ class DeckInspector(QWidget):
         bar = QHBoxLayout()
         sl.addLayout(bar)
         self.shape_mode = QComboBox()
-        self.shape_mode.addItems(["3Dモデル", "三面図（正投影）"])
-        self.shape_mode.setAccessibleName("入力形状の表示方式")
+        self.shape_mode.addItems([tr("3Dモデル"), tr("三面図（正投影）")])
+        self.shape_mode.setAccessibleName(tr("入力形状の表示方式"))
         bar.addWidget(self.shape_mode)
         self.surface_style = QComboBox()
-        self.surface_style.setAccessibleName("3Dモデルの表面表示")
-        for label, style in (("ソリッド", "solid"), ("表面メッシュ", "mesh"), ("ワイヤーフレーム", "wire")):
+        self.surface_style.setAccessibleName(tr("3Dモデルの表面表示"))
+        for label, style in ((tr("ソリッド"), "solid"), (tr("表面メッシュ"), "mesh"), (tr("ワイヤーフレーム"), "wire")):
             self.surface_style.addItem(label, style)
-        self.surface_style.setToolTip("表面メッシュは面に格子線を重ねます。ワイヤーフレームは奥側を含む辺を表示します。")
+        self.surface_style.setToolTip(tr("表面メッシュは面に格子線を重ねます。ワイヤーフレームは奥側を含む辺を表示します。"))
         bar.addWidget(self.surface_style)
         self.drag_mode = QComboBox()
-        self.drag_mode.setAccessibleName("3Dドラッグ操作")
-        for label,mode in (("視点を回転","rotate"),("部品移動：前後・上下","xz"),
-                           ("部品移動：前後 X","x"),("部品移動：上下 Z","z"),("推進系移動：左右 Y","y")):
+        self.drag_mode.setAccessibleName(tr("3Dドラッグ操作"))
+        for label,mode in ((tr("視点を回転"),"rotate"),(tr("部品移動：前後・上下"),"xz"),
+                           (tr("部品移動：前後 X"),"x"),(tr("部品移動：上下 Z"),"z"),(tr("推進系移動：左右 Y"),"y")):
             self.drag_mode.addItem(label,mode)
         bar.addWidget(self.drag_mode)
-        reset = QPushButton("全体表示に戻す")
+        reset = QPushButton(tr("全体表示に戻す"))
         bar.addWidget(reset)
         bar.addStretch()
         self.shape_views = QStackedWidget()
         self.model_canvas = AircraftModelCanvas()
         self.view_picker = QComboBox()
-        self.view_picker.setAccessibleName("3Dモデルの視点")
-        self.view_picker.setPlaceholderText("視点：自由回転")
+        self.view_picker.setAccessibleName(tr("3Dモデルの視点"))
+        self.view_picker.setPlaceholderText(tr("視点：自由回転"))
         for key, title in VIEW_NAMES.items():
-            self.view_picker.addItem("視点："+title, key)
+            self.view_picker.addItem(tr("視点：")+title, key)
         self.view_picker.setCurrentIndex(0)
         bar.insertWidget(1, self.view_picker)
         self.view_picker.currentIndexChanged.connect(
             lambda index: self.model_canvas.set_view(self.view_picker.itemData(index)) if index >= 0 else None)
         self.model_canvas.view_changed.connect(self.reflect_view)
         self.dimension=QComboBox()
-        self.dimension.setAccessibleName("3D寸法線")
-        self.dimension.addItem("寸法線を選択","")
-        for part,name in (("wing","主翼"),("horizontal_tail.planform","水平尾翼")):
-            for key,title in (("span","全幅"),("semispan","理論半幅 SSPN"),("exposed_semispan","露出半幅 SSPNE"),
-                              ("root_chord","翼根弦長"),("tip_chord","翼端弦長")):
+        self.dimension.setAccessibleName(tr("3D寸法線"))
+        self.dimension.addItem(tr("寸法線を選択"),"")
+        for part,name in (("wing",tr("主翼")),("horizontal_tail.planform",tr("水平尾翼"))):
+            for key,title in (("span",tr("全幅")),("semispan",tr("理論半幅 SSPN")),("exposed_semispan",tr("露出半幅 SSPNE")),
+                              ("root_chord",tr("翼根弦長")),("tip_chord",tr("翼端弦長"))):
                 self.dimension.addItem(name+" "+title,part+"."+key)
-        self.dimension.addItem("原点から重心 XCG","reference.xcg")
+        self.dimension.addItem(tr("原点から重心 XCG"),"reference.xcg")
         bar.addWidget(self.dimension)
-        self.dimension_guide=QPushButton("原典寸法図")
+        self.dimension_guide=QPushButton(tr("原典寸法図"))
         bar.addWidget(self.dimension_guide)
         self.dimension.currentIndexChanged.connect(self.display_dimension)
         self.dimension_guide.clicked.connect(self.open_dimension_guide)
@@ -136,8 +137,8 @@ class DeckInspector(QWidget):
             lambda: self.model_canvas.set_surface_style(self.surface_style.currentData()))
         self.canvas = AircraftThreeView(self.model_canvas)
         self.image_settings = ProjectionImageDialog(self.canvas, self.shape)
-        self.image_button = QPushButton("下絵を設定…")
-        self.image_button.setToolTip("各図の画像の位置、大きさ、回転角、前面・背面を設定します。")
+        self.image_button = QPushButton(tr("下絵を設定…"))
+        self.image_button.setToolTip(tr("各図の画像の位置、大きさ、回転角、前面・背面を設定します。"))
         self.image_button.clicked.connect(self.image_settings.show)
         bar.insertWidget(2, self.image_button)
         self.canvas.open_view.connect(self.open_projection)
@@ -166,7 +167,7 @@ class DeckInspector(QWidget):
         guide = QWidget()
         gl = QVBoxLayout(guide)
         self.directory = root / GUIDE_DIR
-        self.pages = json.loads((self.directory/"guide.json").read_text(encoding="utf8"))["pages"]
+        self.pages = translated_guide(json.loads((self.directory/"guide.json").read_text(encoding="utf8"))["pages"])
         self.page = QComboBox()
         self.page.addItems([p["title"] for p in self.pages])
         self.drawing = DiagramCanvas()
@@ -175,22 +176,22 @@ class DeckInspector(QWidget):
         gl.addWidget(self.page)
         gl.addWidget(self.drawing,1)
         gl.addWidget(self.measure)
-        tabs.addTab(guide, "寸法の測り方")
+        tabs.addTab(guide, tr("寸法の測り方"))
         inputs = QWidget()
         il = QVBoxLayout(inputs)
         airfoil_bar = QHBoxLayout()
         il.addLayout(airfoil_bar)
-        airfoil_bar.addWidget(QLabel("NACA翼型"))
+        airfoil_bar.addWidget(QLabel(tr("NACA翼型")))
         self.airfoil_surface = QComboBox()
         for name, code in SURFACES.values():
             self.airfoil_surface.addItem(name, code)
         airfoil_bar.addWidget(self.airfoil_surface)
         self.airfoil_number = QLineEdit()
         color_editor(self.airfoil_number, InputKind.COMPONENT)
-        self.airfoil_number.setAccessibleName("NACA翼型番号")
-        self.airfoil_number.setPlaceholderText("例：2412、0012、23012、65A004")
+        self.airfoil_number.setAccessibleName(tr("NACA翼型番号"))
+        self.airfoil_number.setPlaceholderText(tr("例：2412、0012、23012、65A004"))
         airfoil_bar.addWidget(self.airfoil_number, 1)
-        self.airfoil_apply = QPushButton("翼型を反映")
+        self.airfoil_apply = QPushButton(tr("翼型を反映"))
         airfoil_bar.addWidget(self.airfoil_apply)
         self.airfoil_note = QLabel()
         self.airfoil_note.setWordWrap(True)
@@ -200,36 +201,36 @@ class DeckInspector(QWidget):
         self.airfoil_number.returnPressed.connect(self.apply_airfoil)
         bar = QHBoxLayout()
         il.addLayout(bar)
-        self.length_units = UnitButton("長さ・面積",[("デッキ指定",None)]+[
+        self.length_units = UnitButton(tr("長さ・面積"),[(tr("デッキ指定"),None)]+[
             (unit,unit) for unit in ("m","cm","mm","ft","in")],self.refresh_fields)
-        self.angle_units = UnitButton("角度",[("°","deg"),("rad","rad")],self.refresh_fields)
+        self.angle_units = UnitButton(tr("角度"),[("°","deg"),("rad","rad")],self.refresh_fields)
         self.length_units.options.triggered.connect(self.geometry_browser.refresh)
         self.angle_units.options.triggered.connect(self.geometry_browser.refresh)
         bar.addWidget(self.length_units)
         bar.addWidget(self.angle_units)
-        self.weight_units = UnitButton('重量', WEIGHT_CHOICES, self.refresh_fields)
+        self.weight_units = UnitButton(tr('重量'), [(tr(title), key) for title, key in WEIGHT_CHOICES], self.refresh_fields)
         bar.addWidget(self.weight_units)
-        self.weight_button = QPushButton('機体重量を設定…')
+        self.weight_button = QPushButton(tr('機体重量を設定…'))
         self.weight_button.clicked.connect(self.show_weight)
         bar.addWidget(self.weight_button)
-        self.flight_button = QPushButton('速度・高度 → Mach / Re')
+        self.flight_button = QPushButton(tr('速度・高度 → Mach / Re'))
         self.flight_button.clicked.connect(self.show_flight)
         bar.addWidget(self.flight_button)
         bar.addStretch()
         il.addWidget(input_legend())
-        self.cards_button = QPushButton('全入力項目・制御カードを追加 / 編集（操舵・推進・地面効果など）')
+        self.cards_button = QPushButton(tr('全入力項目・制御カードを追加 / 編集（操舵・推進・地面効果など）'))
         self.cards_button.clicked.connect(self.show_cards)
         il.addWidget(self.cards_button)
         self.fields = QTableWidget(0, 4)
-        self.fields.setHorizontalHeaderLabels(["カード", "項目", "入力値", "数値の意味"])
+        self.fields.setHorizontalHeaderLabels([tr("カード"), tr("項目"), tr("入力値"), tr("数値の意味")])
         self.fields.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
         self.fields.setColumnWidth(0,75)
         self.fields.setColumnWidth(1,80)
         self.fields.setColumnWidth(2,140)
         self.fields.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.fields.setToolTip("値をダブルクリックして、選んだ単位で編集します。原文はデッキ指定単位です。")
+        self.fields.setToolTip(tr("値をダブルクリックして、選んだ単位で編集します。原文はデッキ指定単位です。"))
         il.addWidget(self.fields)
-        tabs.insertTab(0,inputs, "入力項目")
+        tabs.insertTab(0,inputs, tr("入力項目"))
         tabs.setCurrentWidget(inputs)
         self.fields.cellClicked.connect(lambda row,col:self.focus_assignment(row,col,False))
         self.fields.currentCellChanged.connect(self.field_dimension)
@@ -255,7 +256,7 @@ class DeckInspector(QWidget):
         dialog.group.setCurrentIndex(dialog.group.findData('FLTCON'))
         dialog.search.setText('WT')
         if dialog.weight_row is None:
-            dialog.message.setText('DIM を M、CM、FT、IN のいずれかに設定してください。')
+            dialog.message.setText(tr('DIM を M、CM、FT、IN のいずれかに設定してください。'))
             return
         dialog.weight_unit.setCurrentIndex(dialog.weight_unit.findData(self.weight_units.value))
         row = dialog.weight_row
@@ -327,7 +328,7 @@ class DeckInspector(QWidget):
         if self.picker.currentIndex()>=0 and target:
             for i,f in reversed(list(enumerate(self.cases[self.picker.currentIndex()].fields))):
                 if f.group==target and f.name.split("(")[0]==var:
-                    description += f"\n入力カード　{target}　{f.name} = {f.value}"
+                    description += tr('\n入力カード\u3000{0}\u3000{1} = {2}').format(target, f.name, f.value)
                     if navigate:
                         self.focus_assignment(i,1)
                     break
@@ -358,7 +359,7 @@ class DeckInspector(QWidget):
         self.geometry_browser.bind(case)
         self.explain(self.guide_key)
         if case is None:
-            self.conditions.setText("入力デッキを編集するかファイルを開いてください。")
+            self.conditions.setText(tr("入力デッキを編集するかファイルを開いてください。"))
             self.shape_case.setText(self.conditions.text())
             return
         def schedule(key,count):
@@ -366,17 +367,17 @@ class DeckInspector(QWidget):
             n = case.scalar("FLTCON",count)
             if n in range(1,401):
                 values = values[:int(n)]
-            return ", ".join(str(v) for v in values) or "このケースに明示なし"
-        info = f"Mach  {schedule('MACH','NMACH')}　｜　迎角 [°]  {schedule('ALSCHD','NALPHA')}"
-        inheritance = "　｜　SAVE：胴体の継承入力にこのケースの変更を反映。" if model else "　｜　SAVE：継承元の形状を確認してください。"
+            return ", ".join(str(v) for v in values) or tr("このケースに明示なし")
+        info = tr('Mach  {0}\u3000｜\u3000迎角 [°]  {1}').format(schedule('MACH', 'NMACH'), schedule('ALSCHD', 'NALPHA'))
+        inheritance = tr("　｜　SAVE：胴体の継承入力にこのケースの変更を反映。") if model else tr("　｜　SAVE：継承元の形状を確認してください。")
         if case.inherited and group:
-            inheritance = "　｜　SAVE：同じ単位の継承形状と、このケースの推進系を表示。"
-        self.conditions.setText(info + (inheritance if case.inherited else f"　｜　入力長さ {case.unit}"))
+            inheritance = tr("　｜　SAVE：同じ単位の継承形状と、このケースの推進系を表示。")
+        self.conditions.setText(info + (inheritance if case.inherited else tr('\u3000｜\u3000入力長さ {0}').format(case.unit)))
         detail = ""
         if model and explicit_body:
             body = next(c for c in model.components if c.key=="body")
             if body.status != "DRAWN":
-                detail = "　｜　胴体を描画できません："+"、".join(body.reasons)
+                detail = tr("　｜　胴体を描画できません：")+"、".join(body.reasons)
             self.shape_case.setToolTip(" ".join(body.notes or body.reasons))
         else:
             self.shape_case.setToolTip("")
@@ -394,11 +395,11 @@ class DeckInspector(QWidget):
         if index:
             self.image_button.show()
             self.model_canvas.cancel_move()
-            self.shape_hint.setText("下絵の拡縮・回転・重なり順は「下絵を設定…」から。ドラッグとホイールで図全体を操作。ダブルクリックで単独表示。 "+self.profile_status)
+            self.shape_hint.setText(tr("下絵の拡縮・回転・重なり順は「下絵を設定…」から。ドラッグとホイールで図全体を操作。ダブルクリックで単独表示。 ")+self.profile_status)
         else:
-            hint=("クリックで部品を選択、左ドラッグで回転、ホイールで拡大・縮小。"
+            hint=(tr("クリックで部品を選択、左ドラッグで回転、ホイールで拡大・縮小。")
                   if self.drag_mode.currentData()=="rotate" else
-                  "部品を左ドラッグし、離して確定。Escで取消。胴体は前後のみ。")
+                  tr("部品を左ドラッグし、離して確定。Escで取消。胴体は前後のみ。"))
             self.shape_hint.setText(hint+" "+self.profile_status)
         self.shape.layout().activate()
 
@@ -451,14 +452,14 @@ class DeckInspector(QWidget):
         for part, code in self.profile_codes.items():
             if self.profiles.get(code):
                 profiles[part] = self.profiles[code]
-                state = "断面表示"
+                state = tr("断面表示")
             else:
-                state = "読込中" if code in self.profile_jobs else "取得失敗・基準面表示"
+                state = tr("読込中") if code in self.profile_jobs else tr("取得失敗・基準面表示")
             labels.append(f"{SURFACES[part][0]} NACA {code}（{state}）")
         twists = {p.part:p.twist for p in self.shape_panels if p.twist}
         if twists:
-            labels.append("翼端ねじり " + "、".join(f"{SURFACES[p][0]} {a:g}°" for p,a in twists.items())
-                          + "（表示は1/4翼弦まわり・翼幅方向に線形）")
+            labels.append(tr("翼端ねじり ") + "、".join(f"{SURFACES[p][0]} {a:g}°" for p,a in twists.items())
+                          + tr("（表示は1/4翼弦まわり・翼幅方向に線形）"))
         control=None
         device=self.control_bar.device
         row=self.control_bar.angles.currentIndex()
@@ -466,12 +467,12 @@ class DeckInspector(QWidget):
             case=self.cases[self.control_bar.bound_index]
             if any(p.part==control_host(device.kind) for p in self.shape_panels):
                 control=(device,METRES[case.unit],row)
-                labels.append(f"{DEVICE_NAMES[device.kind]} {device.angle_label(row)}")
-                labels.append("破線：ヒンジ線／後縁下げが正")
+                labels.append(f"{tr(DEVICE_NAMES[device.kind])} {device.angle_label(row)}")
+                labels.append(tr("破線：ヒンジ線／後縁下げが正"))
             else:
-                labels.append(f"{DEVICE_NAMES[device.kind]}未描画：取付位置や翼形状を確認してください。")
+                labels.append(tr('{0}未描画：取付位置や翼形状を確認してください。').format(tr(DEVICE_NAMES[device.kind])))
         self.model_canvas.set_model(self.preview_model, profiles, self.shape_panels, control, self.propulsion)
-        self.profile_status = " / ".join([*self.propulsion.notices, *labels, *self.panel_notices, "翼型未指定・未対応は基準面。"])
+        self.profile_status = " / ".join([*self.propulsion.notices, *labels, *self.panel_notices, tr("翼型未指定・未対応は基準面。")])
         self.switch_view(self.shape_mode.currentIndex())
         if self.profile_jobs:
             self.profile_timer.start()
@@ -493,13 +494,13 @@ class DeckInspector(QWidget):
         self.airfoil_number.setText(cards[-1].value[9:].strip() if cards else "")
         self.airfoil_apply.setEnabled(len(cards) <= 1)
         if len(cards) > 1:
-            message = "同じ翼面に複数のNACAカードがあります。入力デッキで確認してください。"
+            message = tr("同じ翼面に複数のNACAカードがあります。入力デッキで確認してください。")
         elif cards:
-            message = "このケースの指定　" + cards[0].value.strip()
+            message = tr("このケースの指定　") + cards[0].value.strip()
         elif case and case.inherited:
-            message = "このケースでの明示指定はありません。SAVE継承元を確認してください。"
+            message = tr("このケースでの明示指定はありません。SAVE継承元を確認してください。")
         else:
-            message = "対象の翼面と番号を選び、現在のケースに反映してください。"
+            message = tr("対象の翼面と番号を選び、現在のケースに反映してください。")
         self.airfoil_note.setText(message)
 
     def apply_airfoil(self):
@@ -507,7 +508,7 @@ class DeckInspector(QWidget):
         try:
             card = naca_card(surface, self.airfoil_number.text())
         except ValueError as exc:
-            self.airfoil_note.setText(str(exc))
+            self.airfoil_note.setText(tr(str(exc)))
             return
         text = self.editor.toPlainText()
         index = self.picker.currentIndex()
@@ -530,11 +531,12 @@ class DeckInspector(QWidget):
 
     def field_display(self,case,field):
         kind, meaning = definition(field)
+        meaning = tr(meaning)
         factor, unit = units(kind,case.unit,self.length_units.value,self.angle_units.value,self.weight_units.value)
         try:
             value = converted(field.value,factor)
         except ValueError:
-            return field.value,1.0,"原文",meaning
+            return field.value,1.0,tr("原文"),meaning
         return value,factor,unit,meaning
 
     def refresh_fields(self,*_):
@@ -568,23 +570,23 @@ class DeckInspector(QWidget):
         case = self.cases[self.picker.currentIndex()]
         field = case.fields[row]
         shown,factor,unit,meaning = self.field_display(case,field)
-        value = edit_text(self, field.group, f"{field.name}　{meaning}　{unit}（配列はカンマ区切り）",
+        value = edit_text(self, field.group, tr('{0}\u3000{1}\u3000{2}（配列はカンマ区切り）').format(field.name, meaning, unit),
                           shown, input_kind(field.group,field.name), multiline=True)
         if value is not None and value != shown:
             try:
                 if definition(field)[0] == 'weight' and case.unit not in ('ft','in','m','cm'):
-                    raise ValueError('WT の入力には有効な DIM が必要です。')
+                    raise ValueError(tr('WT の入力には有効な DIM が必要です。'))
                 native = (weight_value(value, unit, deck_force_unit(case.unit))
                           if definition(field)[0] == 'weight' else converted(value, 1/factor))
                 self.replace_assignment(row,native, wrap=factor!=1.0)
             except ValueError as exc:
-                QMessageBox.warning(self,"入力カード",str(exc))
+                QMessageBox.warning(self,tr("入力カード"),tr(str(exc)))
 
     def replace_assignment(self,row,value,*,wrap=False):
         field = self.cases[self.picker.currentIndex()].fields[row]
         text = self.editor.toPlainText()
         if not value.strip() or not value.isascii() or any(c in value for c in "$="):
-            raise ValueError("ASCIIの値を入力してください。カード構造は原文で編集できます。")
+            raise ValueError(tr("ASCIIの値を入力してください。カード構造は原文で編集できます。"))
         decimal = decimal_field(field.group, field.name, value)
         wrap = wrap or decimal != value
         value = decimal
@@ -600,14 +602,14 @@ class DeckInspector(QWidget):
                 final = i==len(tokens)-1
                 if len(lines[-1])+len(token)+(len(suffix) if final else 1)>80:
                     if not i:
-                        raise ValueError("先頭の値が80桁に収まりません。入力カードを分けてください。")
+                        raise ValueError(tr("先頭の値が80桁に収まりません。入力カードを分けてください。"))
                     lines.append("  " + target + "=")
                 lines[-1] += token+("" if final else ",")
                 target = next_array_field(target, token)
             value = "\n".join(lines)[len(prefix):]
         lines = (prefix+value+suffix).splitlines()
         if any(len(line)>80 for line in lines):
-            raise ValueError("カードが80桁を超えます。配列値をカンマの後で改行してください。")
+            raise ValueError(tr("カードが80桁を超えます。配列値をカンマの後で改行してください。"))
         self.focus_assignment(row,1)
         self.editor.textCursor().insertText(value)
 
@@ -615,7 +617,7 @@ class DeckInspector(QWidget):
 class ResultTree(QTreeWidget):
     def __init__(self, picker):
         super().__init__()
-        self.setHeaderLabel("ケース → 飛行条件 → 機体構成 → 出力表")
+        self.setHeaderLabel(tr("ケース → 飛行条件 → 機体構成 → 出力表"))
         self.setIndentation(12)
         self.header().setStretchLastSection(False)
         self.header().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
@@ -644,7 +646,7 @@ class ResultTree(QTreeWidget):
 
         for title, flights in cases.items():
             case_node = branch(self.invisibleRootItem(), case_label(title))
-            case_node.setToolTip(0, title or "ケース名未指定")
+            case_node.setToolTip(0, title or tr("ケース名未指定"))
             for groups in flights.values():
                 first = next(iter(groups.values()))[0]
                 flight = flight_label(tables[first])
@@ -661,7 +663,7 @@ class ResultTree(QTreeWidget):
                         group_node.setFont(0, font)
                     for i in groups[scope]:
                         short_kind = SHORT_KINDS.get(tables[i].kind, labels[i].kind)
-                        caption = "　".join(filter(None, (f"表{i+1}", labels[i].power, short_kind, labels[i].configuration)))
+                        caption = "　".join(filter(None, (tr('表{0}').format(i + 1), labels[i].power, short_kind, labels[i].configuration)))
                         item = QTreeWidgetItem(group_node, [caption])
                         item.setData(0,Qt.ItemDataRole.UserRole,i)
                         item.setToolTip(0, labels[i].caption(i+1)+"\n"+self.picker.itemData(i,Qt.ItemDataRole.ToolTipRole))

@@ -1,4 +1,5 @@
 """Model-side station inspector and editing handles shared by the CAD views."""
+from ..ui_language import tr
 from math import cos, sin, tau, pi
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QSignalBlocker
@@ -24,15 +25,15 @@ class StationEditor(QWidget):
         self.data = None
         self.row = 0
         self.drag = None
-        self.edit_mode = QCheckBox("図上で断面を編集")
-        self.edit_mode.setToolTip("3Dでは上部の操作を「視点を回転」にすると、断面のハンドルを使えます。")
+        self.edit_mode = QCheckBox(tr("図上で断面を編集"))
+        self.edit_mode.setToolTip(tr("3Dでは上部の操作を「視点を回転」にすると、断面のハンドルを使えます。"))
         self.edit_mode.setChecked(True)
         self.selector = QComboBox()
-        self.selector.setAccessibleName("編集する胴体断面")
-        self.add = QPushButton("間に追加")
-        self.add.setToolTip("次の断面との中間に挿入します。最後の断面では手前に挿入します。")
-        self.delete = QPushButton("断面を削除")
-        self.delete.setToolTip("選択断面を削除します。「元に戻す」で復元できます。")
+        self.selector.setAccessibleName(tr("編集する胴体断面"))
+        self.add = QPushButton(tr("間に追加"))
+        self.add.setToolTip(tr("次の断面との中間に挿入します。最後の断面では手前に挿入します。"))
+        self.delete = QPushButton(tr("断面を削除"))
+        self.delete.setToolTip(tr("選択断面を削除します。「元に戻す」で復元できます。"))
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0,0,0,0)
         layout.addWidget(self.edit_mode)
@@ -41,17 +42,17 @@ class StationEditor(QWidget):
         buttons.addWidget(self.add)
         buttons.addWidget(self.delete)
         layout.addLayout(buttons)
-        self.profile = QPushButton("輪郭点を編集…")
-        self.profile.setToolTip("断面を後方から見ながら点を動かし、平らな床や角の丸みを指定します。")
+        self.profile = QPushButton(tr("輪郭点を編集…"))
+        self.profile.setToolTip(tr("断面を後方から見ながら点を動かし、平らな床や角の丸みを指定します。"))
         self.profile.clicked.connect(self.open_profile)
         layout.addWidget(self.profile)
         self.table = QTableWidget(0,2)
-        self.table.setHorizontalHeaderLabels(["選択断面の寸法","値"])
+        self.table.setHorizontalHeaderLabels([tr("選択断面の寸法"),tr("値")])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.verticalHeader().hide()
         layout.addWidget(self.table,1)
-        self.help = QLabel("断面線をクリックして選択。●をドラッグして位置・半幅・上下端を変更。"
-                           "上面・左側面の断面間をダブルクリックすると、その位置に断面を追加します。")
+        self.help = QLabel(tr("断面線をクリックして選択。●をドラッグして位置・半幅・上下端を変更。"
+                           "上面・左側面の断面間をダブルクリックすると、その位置に断面を追加します。"))
         self.help.setWordWrap(True)
         layout.addWidget(self.help)
         self.edit_mode.toggled.connect(self.clear_drag)
@@ -83,7 +84,7 @@ class StationEditor(QWidget):
         with QSignalBlocker(self.selector):
             self.selector.clear()
             for i,x in enumerate(self.data.columns["X"]):
-                self.selector.addItem(f"断面 {i+1}　 X = {x*factor:.7g} {unit}")
+                self.selector.addItem(tr('断面 {0}\u3000 X = {1:.7g} {2}').format(i + 1, x * factor, unit))
             self.selector.setCurrentIndex(self.row)
         self.add.setEnabled(len(self.data.rings)<20)
         self.delete.setEnabled(len(self.data.rings)>2)
@@ -108,7 +109,7 @@ class StationEditor(QWidget):
             keys = [key for key in ("X","R","ZU","ZL","S","P")
                     if key in self.data.columns or key in ("ZU","ZL")]
             self.table.setRowCount(len(keys))
-            names = dict(X="前後位置", R="半幅", ZU="上端", ZL="下端", S="面積", P="周長")
+            names = dict(X=tr("前後位置"), R=tr("半幅"), ZU=tr("上端"), ZL=tr("下端"), S=tr("面積"), P=tr("周長"))
             for i,key in enumerate(keys):
                 scale,unit = self.browser.scale("BODY",key)
                 label = QTableWidgetItem(f"{names[key]} {key} [{unit}]")
@@ -118,10 +119,10 @@ class StationEditor(QWidget):
                 value.setData(Qt.ItemDataRole.UserRole,key)
                 if custom and key in ("S","P"):
                     value.setFlags(value.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                    value.setToolTip("輪郭点から算出した値です。「輪郭点を編集…」で変更します。")
+                    value.setToolTip(tr("輪郭点から算出した値です。「輪郭点を編集…」で変更します。"))
                 else:
                     value.setToolTip(CATALOG["BODY"][key][1] if key in self.data.columns else
-                                     "現在は表示用の上下端です。編集すると全断面の ZU/ZL を入力に追加します。")
+                                     tr("現在は表示用の上下端です。編集すると全断面の ZU/ZL を入力に追加します。"))
                 self.table.setItem(i,0,label)
                 self.table.setItem(i,1,value)
         self.table.resizeRowsToContents()
@@ -149,7 +150,7 @@ class StationEditor(QWidget):
             scale,_ = self.browser.scale("BODY",key)
             self.apply_value(key,value/scale)
         except ValueError as exc:
-            self.browser.note.setText(str(exc))
+            self.browser.note.setText(tr(str(exc)))
         if self.data:
             self.refresh_table()
 
@@ -159,7 +160,7 @@ class StationEditor(QWidget):
             self.browser.commit(changes)
             self.select(row)
         except ValueError as exc:
-            self.browser.note.setText(str(exc))
+            self.browser.note.setText(tr(str(exc)))
 
     def insert_midpoint(self):
         xs = self.data.columns["X"]
@@ -282,7 +283,7 @@ class StationEditor(QWidget):
                         try:
                             self.apply_value(drag["key"],drag["value"])
                         except ValueError as exc:
-                            self.browser.note.setText(str(exc))
+                            self.browser.note.setText(tr(str(exc)))
                 self.repaint_views()
                 return True
             if kind==QEvent.Type.Wheel:

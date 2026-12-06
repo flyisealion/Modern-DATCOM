@@ -25,7 +25,7 @@ def smoke_aircraft(app, window, path):
     try:
         assert not window.editor.toPlainText()
         assert window.tabs.currentWidget() is window.input_page
-        submenu = next(a.menu() for a in window.open_menu.actions() if a.text() == "サンプルデータ")
+        submenu = next(a.menu() for a in window.open_menu.actions() if a.menu() is window.samples_menu)
         for model in AIRCRAFT_EXAMPLES:
             assert window.sample_actions[model.filename] in submenu.actions()
             window.sample_actions[model.filename].trigger()

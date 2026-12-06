@@ -1,4 +1,5 @@
 """User-supplied drawing references, positioned in the aircraft projection plane."""
+from ..ui_language import tr
 from dataclasses import dataclass
 import json
 import math
@@ -56,24 +57,24 @@ def load_settings(path):
     doc = json.loads(path.read_text(encoding="utf8"))
     if (not isinstance(doc,dict) or doc.get("format") not in ("datcom-underlay/1","datcom-underlay/2")
             or not isinstance(doc.get("views"),dict)):
-        raise ValueError("Modern DATCOM の下絵設定を選択してください。")
+        raise ValueError(tr("Modern DATCOM の下絵設定を選択してください。"))
     layers = {}
     for view,item in doc["views"].items():
         if view not in AXES or not isinstance(item,dict) or not isinstance(item.get("file"),str):
-            raise ValueError("下絵の投影面または画像ファイルを確認してください。")
+            raise ValueError(tr("下絵の投影面または画像ファイルを確認してください。"))
         values = [item.get(k) for k in ("horizontal","vertical","width","opacity")]
         if (not all(type(v) in (int,float) and math.isfinite(v) and abs(v)<=1e8 for v in values)
                 or values[2]<MIN_WIDTH or not 0<=values[3]<=1):
-            raise ValueError("下絵の位置、画像全幅、不透明度を確認してください。")
+            raise ValueError(tr("下絵の位置、画像全幅、不透明度を確認してください。"))
         in_front = False if doc["format"] == "datcom-underlay/1" else item.get("in_front")
         if type(in_front) is not bool:
-            raise ValueError("下絵の重なり順を確認してください。")
+            raise ValueError(tr("下絵の重なり順を確認してください。"))
         angle = 0.0 if doc["format"] == "datcom-underlay/1" else item.get("angle_deg")
         if type(angle) not in (int, float) or not -360 <= angle <= 360:
-            raise ValueError("下絵の回転角は −360° から +360° の範囲で指定してください。")
+            raise ValueError(tr("下絵の回転角は −360° から +360° の範囲で指定してください。"))
         image_path = path.parent/item["file"]
         if image_path.drive.startswith("\\\\"):
-            raise ValueError("画像をローカルドライブに置いてください。")
+            raise ValueError(tr("画像をローカルドライブに置いてください。"))
         layers[view] = ProjectionImage(read_image(image_path),str(image_path.resolve()),*values,in_front,angle)
     return layers
 
@@ -82,15 +83,15 @@ class ProjectionImageDialog(QDialog):
     def __init__(self, canvas, parent):
         super().__init__(parent)
         self.canvas = canvas
-        self.setWindowTitle("三面図の下絵")
+        self.setWindowTitle(tr("三面図の下絵"))
         layout = QVBoxLayout(self)
         self.view = QComboBox()
         for key in AXES:
             self.view.addItem(VIEW_NAMES[key], key)
         layout.addWidget(self.view)
         buttons = QHBoxLayout()
-        load = QPushButton("画像を開く…")
-        self.remove = QPushButton("この図の下絵を外す")
+        load = QPushButton(tr("画像を開く…"))
+        self.remove = QPushButton(tr("この図の下絵を外す"))
         buttons.addWidget(load)
         buttons.addWidget(self.remove)
         layout.addLayout(buttons)
@@ -101,9 +102,9 @@ class ProjectionImageDialog(QDialog):
         layout.addLayout(self.form)
         self.controls = {}
         for key, label, low, high, suffix in (
-            ('horizontal','画像中心・横',-1e8,1e8,' m'), ('vertical','画像中心・縦',-1e8,1e8,' m'),
-            ('width','画像全幅',MIN_WIDTH,MAX_WIDTH,' m'), ('angle_deg','回転角（時計回り＋）',-360,360,' °'),
-            ('opacity','不透明度',0,100,' %')):
+            ('horizontal',tr('画像中心・横'),-1e8,1e8,' m'), ('vertical',tr('画像中心・縦'),-1e8,1e8,' m'),
+            ('width',tr('画像全幅'),MIN_WIDTH,MAX_WIDTH,' m'), ('angle_deg',tr('回転角（時計回り＋）'),-360,360,' °'),
+            ('opacity',tr('不透明度'),0,100,' %')):
             box = QDoubleSpinBox()
             box.setDecimals({'opacity': 0, 'angle_deg': 3}.get(key, 6))
             box.setRange(low, high)
@@ -114,24 +115,24 @@ class ProjectionImageDialog(QDialog):
             self.form.addRow(label, box)
             box.valueChanged.connect(lambda value,k=key: self.change(k,value))
         scale_row = QHBoxLayout()
-        self.shrink = QPushButton("縮小 ×0.8")
-        self.enlarge = QPushButton("拡大 ×1.25")
+        self.shrink = QPushButton(tr("縮小 ×0.8"))
+        self.enlarge = QPushButton(tr("拡大 ×1.25"))
         for button, factor in ((self.shrink, .8), (self.enlarge, 1.25)):
             scale_row.addWidget(button)
             button.clicked.connect(lambda checked=False, f=factor: canvas.scale_image(self.view.currentData(), f))
-        self.form.addRow("下絵の大きさ", scale_row)
+        self.form.addRow(tr("下絵の大きさ"), scale_row)
         self.order = QComboBox()
-        self.order.addItem("モデルの背面", False)
-        self.order.addItem("モデルの前面", True)
-        self.form.addRow("下絵の重なり順", self.order)
+        self.order.addItem(tr("モデルの背面"), False)
+        self.order.addItem(tr("モデルの前面"), True)
+        self.form.addRow(tr("下絵の重なり順"), self.order)
         self.order.currentIndexChanged.connect(lambda: self.change("in_front", self.order.currentData()))
-        help_text = QLabel("位置は機体の共通原点からの距離です。画像全幅に実寸を入れると縮尺が合います。\n"
-                           "図の上で Shift＋ドラッグすると下絵が移動し、Shift＋ホイールで倍率を調整できます。")
+        help_text = QLabel(tr("位置は機体の共通原点からの距離です。画像全幅に実寸を入れると縮尺が合います。\n"
+                           "図の上で Shift＋ドラッグすると下絵が移動し、Shift＋ホイールで倍率を調整できます。"))
         help_text.setWordWrap(True)
         layout.addWidget(help_text)
         files = QHBoxLayout()
-        save = QPushButton("下絵設定を保存…")
-        restore = QPushButton("下絵設定を開く…")
+        save = QPushButton(tr("下絵設定を保存…"))
+        restore = QPushButton(tr("下絵設定を開く…"))
         files.addWidget(save)
         files.addWidget(restore)
         layout.addLayout(files)
@@ -144,18 +145,18 @@ class ProjectionImageDialog(QDialog):
         self.refresh()
 
     def choose(self):
-        path, _ = QFileDialog.getOpenFileName(self, "三面図の下絵を開く", "",
-                                             "画像 (*.png *.jpg *.jpeg *.bmp);;すべてのファイル (*)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("三面図の下絵を開く"), "",
+                                             tr("画像 (*.png *.jpg *.jpeg *.bmp);;すべてのファイル (*)"))
         if not path:
             return
         try:
             self.canvas.set_image(self.view.currentData(), read_image(path), path)
         except ValueError as exc:
-            QMessageBox.warning(self, "画像を開けません", str(exc))
+            QMessageBox.warning(self, tr("画像を開けません"), tr(str(exc)))
 
     def settings_file(self, save):
         chooser = QFileDialog.getSaveFileName if save else QFileDialog.getOpenFileName
-        path,_ = chooser(self,"三面図の下絵設定","","下絵設定 (*.json)")
+        path,_ = chooser(self,tr("三面図の下絵設定"),"",tr("下絵設定 (*.json)"))
         if not path:
             return
         try:
@@ -166,12 +167,12 @@ class ProjectionImageDialog(QDialog):
                 self.canvas.images_changed.emit()
                 self.canvas.update()
         except (ValueError,OSError,OverflowError) as exc:
-            QMessageBox.warning(self,"下絵設定",str(exc))
+            QMessageBox.warning(self,tr("下絵設定"),tr(str(exc)))
 
     def refresh(self):
         view = self.view.currentData()
         layer = self.canvas.images.get(view)
-        self.filename.setText(Path(layer.filename).name if layer else "下絵は未設定です")
+        self.filename.setText(Path(layer.filename).name if layer else tr("下絵は未設定です"))
         self.remove.setEnabled(layer is not None)
         self.shrink.setEnabled(layer is not None and layer.width > MIN_WIDTH)
         self.enlarge.setEnabled(layer is not None and layer.width < MAX_WIDTH)
@@ -179,7 +180,7 @@ class ProjectionImageDialog(QDialog):
         with QSignalBlocker(self.order):
             self.order.setCurrentIndex(1 if layer and layer.in_front else 0)
         for key, axis in zip(('horizontal','vertical'), AXES[view]):
-            self.form.labelForField(self.controls[key]).setText(f"画像中心 {axis} 方向")
+            self.form.labelForField(self.controls[key]).setText(tr('画像中心 {0} 方向').format(axis))
         for key, box in self.controls.items():
             box.setEnabled(layer is not None)
             with QSignalBlocker(box):

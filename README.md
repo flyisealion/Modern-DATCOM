@@ -1,6 +1,10 @@
 # Modern DATCOM
 
-Windowsで航空機の形状・飛行条件を入力し、Original Digital DATCOMを実行する日本語GUIです。3D形状と正投影三面図で入力を確認し、機体全体・部品ごとの空力係数、微係数、原文行を比較できます。結果はExcel、CSV、JSON、原文で保存できます。
+**Language / 言語** → **English** or **日本語**. An empty workbench reopens in the selected language. If a project is open, save your work and restart when ready. Your preference is saved for future sessions.
+
+To try the workbench in English, select **File → Open → Sample aircraft → CH650**, then **Run** (F5). Open **Results and plots** and choose a configuration and angle of attack. **Run records → Raw output** shows the original engine output.
+
+Windowsで航空機の形状・飛行条件を入力し、Original Digital DATCOMを実行する日本語・英語対応のGUIです。表示言語は「Language / 言語」で選べます。3D形状と正投影三面図で入力を確認し、機体全体・部品ごとの空力係数、微係数、原文行を比較できます。結果はExcel、CSV、JSON、原文で保存できます。
 
 ## Windows版のダウンロードと起動（初めての方）
 
@@ -14,15 +18,38 @@ Windowsの64ビット（x64）版向けです。GitHubへの登録や、Python�
 
 「開く」→「サンプルデータ」から **CH650** または **Me262A1a** を選び、「計算」（F5）で最初の結果を確認できます。
 
-改良する方は [v0.2.21のソース（ZIP）](https://github.com/flyisealion/Modern-DATCOM/archive/refs/tags/v0.2.21.zip) または下記のGitコマンドで同じ版を取得できます。セットアップは[開発ガイド](CONTRIBUTING.md)を参照してください。
+改良する方は [v0.2.22のソース（ZIP）](https://github.com/flyisealion/Modern-DATCOM/archive/refs/tags/v0.2.22.zip) または下記のGitコマンドで同じ版を取得できます。セットアップは[開発ガイド](CONTRIBUTING.md)を参照してください。
 
 ```powershell
-git clone --branch v0.2.21 https://github.com/flyisealion/Modern-DATCOM.git
+git clone --branch v0.2.22 https://github.com/flyisealion/Modern-DATCOM.git
 cd Modern-DATCOM
 git switch -c my-changes
 ```
 
-## 操作画面
+## 操作画面 / Screenshot walkthrough
+
+同梱の **CH650** を使った操作例です。画像をクリックすると原寸で確認できます。
+
+### 1. サンプルを開き、入力値を確認する / Open a sample
+
+「開く」→「サンプルデータ」→「CH650」を選びます。画面上部でケースと飛行条件を、下の表で各寸法の値・単位・意味を確認します。
+
+[![CH650の入力画面。マッハ数と迎角の下に、翼寸法と各項目の意味が並ぶ。](docs/screenshots/ch650-input.png)](docs/screenshots/ch650-input.png)
+
+### 2. 機体の形状を確認する / Inspect the geometry
+
+「3D形状」を開き、左側の部品一覧で「主翼」を選ぶと、主翼の翼型・翼弦長・半幅を右側のモデルと見比べられます。赤い CG は設定した重心位置です。
+
+[![CH650の3D形状。左に主翼の寸法、右に主翼・胴体・尾翼とCGの位置を表示。](docs/screenshots/ch650-geometry.png)](docs/screenshots/ch650-geometry.png)
+
+### 3. 計算して全機の係数を読む / Run and read the results
+
+「計算」（F5）を押して「結果・グラフ」を開きます。下図は英語表示です。左で全機の静特性表を選び、右上で迎角を選ぶと、その迎角での係数を読めます。下のグラフは選択した係数が迎角とともにどう変化するかを示します。
+
+Press **F5**, then open **Results and plots**. Select the whole-aircraft static table on the left. The table shows the coefficients at the selected angle of attack; the plot shows the selected coefficient across the angle sweep.
+
+[![CH650 results in English, showing the whole-aircraft static table, coefficient values and lift curve.](docs/screenshots/ch650-results.png)](docs/screenshots/ch650-results.png)
+
 
 「開く」→「入力チェック」→「計算」（F5）の順に操作します。結果画面の左側でケースと機体構成を選び、右側で係数表とグラフを確認します。「表示」→「結果のケースツリーを表示」を外すと、出力表を上の選択欄で切り替えながら係数表を広く表示できます。
 

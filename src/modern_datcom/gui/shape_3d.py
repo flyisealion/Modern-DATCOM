@@ -1,4 +1,5 @@
 """Interactive orthographic rendering of the input preview, in its common datum."""
+from ..ui_language import tr
 from math import cos, radians, sin, hypot, dist, sqrt
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
@@ -15,8 +16,8 @@ COLORS = {**PLAN_COLORS, "vertical":"#8265af", "ventral":"#bf813c", **DEVICE_COL
 
 # Each basis is (screen right, screen up, towards observer), in model axes
 # +X aft, +Y starboard, +Z up. The two pole views both keep the nose up.
-VIEW_NAMES = {"iso":"等角", "front":"正面（機首から）", "rear":"後方",
-              "top":"上面", "bottom":"下面", "left":"左側面", "right":"右側面"}
+VIEW_NAMES = {"iso":tr("等角"), "front":tr("正面（機首から）"), "rear":tr("後方"),
+              "top":tr("上面"), "bottom":tr("下面"), "left":tr("左側面"), "right":tr("右側面")}
 VIEW_BASIS = {
     "front": ((0,-1,0), (0,0,1), (-1,0,0)),
     "rear": ((0,1,0), (0,0,1), (1,0,0)),
@@ -232,7 +233,7 @@ class AircraftModelCanvas(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.reset_view()
         self.setCursor(Qt.CursorShape.OpenHandCursor)
-        self.setAccessibleName("機体の3Dモデル")
+        self.setAccessibleName(tr("機体の3Dモデル"))
 
     def set_model(self, model, profiles=None, panels=None, control=None, propulsion=None):
         preserve_frame = bool(self.points) and (self.committing_move or model is self.model)
@@ -378,12 +379,12 @@ class AircraftModelCanvas(QWidget):
                 if not part:
                     return
                 if self.move_mode == "y" and part not in ("jet", "propeller"):
-                    self.move_notice.emit("左右移動はプロペラまたはジェットを選択してください。")
+                    self.move_notice.emit(tr("左右移動はプロペラまたはジェットを選択してください。"))
                     return
                 self.grabbed_side = self.hit_sides.get(id(hit),1)
                 self.part_selected.emit(part)
                 if part=="body" and self.move_mode=="z":
-                    self.move_notice.emit("対称胴体は「前後」方向に移動できます。")
+                    self.move_notice.emit(tr("対称胴体は「前後」方向に移動できます。"))
                     return
                 self.moving_part = part
             self.drag = event.position()
@@ -396,7 +397,7 @@ class AircraftModelCanvas(QWidget):
                 lateral = self.move_mode == "y"
                 delta = self.lateral_translation(event.position()) if lateral else self.translation(event.position())
                 if delta is None:
-                    self.move_notice.emit("移動方向が奥行きと重なっています。視点を回転してください。")
+                    self.move_notice.emit(tr("移動方向が奥行きと重なっています。視点を回転してください。"))
                 else:
                     if lateral:
                         self.move_lateral=delta
@@ -468,7 +469,7 @@ class AircraftModelCanvas(QWidget):
         painter.fillRect(self.rect(), QColor("#f5f8fb"))
         if not self.faces:
             painter.setPen(QColor("#40576a"))
-            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "表示できる機体寸法がありません")
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, tr("表示できる機体寸法がありません"))
             return
         origin = QPointF(self.width()/2, self.height()/2)
         self.picked_faces.clear()
@@ -556,7 +557,7 @@ class AircraftModelCanvas(QWidget):
                 if not (interactive or angle_labels) or (left and kind!="aileron"):
                     continue
                 anchor=(screen[a]+screen[b])/2+offset
-                label={"flap":"フラップ","aileron":"左補助翼" if left else "右補助翼","elevator":"昇降舵"}[kind]+f" {degrees:+g}°"
+                label={"flap":tr("フラップ"),"aileron":tr("左補助翼") if left else tr("右補助翼"),"elevator":tr("昇降舵")}[kind]+f" {degrees:+g}°"
                 box=QRectF(painter.fontMetrics().boundingRect(label)).adjusted(-4,-2,4,2)
                 box.moveCenter(anchor-QPointF(0,box.height()))
                 bounds=painter.clipBoundingRect() if painter.hasClipping() else QRectF(self.rect())

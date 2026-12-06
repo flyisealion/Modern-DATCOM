@@ -55,11 +55,14 @@ def build_distribution(target: Path) -> int:
     atmosphere_files.extend(ROOT/'data/avl'/name for name in ('avl352.exe','avl3.52.tgz','GPL.txt'))
     for file in atmosphere_files:
         resources[file.relative_to(ROOT).as_posix()]=sha256(file.read_bytes()).hexdigest()
+    catalog = ROOT/'src/modern_datcom/locale/en.json'
+    resources['modern_datcom/locale/en.json'] = sha256(catalog.read_bytes()).hexdigest()
     info['runtime_resources']=resources
     (work/'build_info.json').write_text(json.dumps(info,indent=2,default=str)+'\n',encoding='utf8')
     command=[sys.executable,'-m','PyInstaller','--onedir','--windowed','--name','ModernDATCOM',
         '--paths',str(ROOT/'src'),'--specpath',str(work/'spec'),'--workpath',str(work/'work'),
         '--distpath',str(target),'--noupx','--clean']
+    command.extend(['--add-data', f'{catalog}:modern_datcom/locale'])
     for file in guide_files:
         command.extend(['--add-data', f'{file}:data/gui/aircraft_input_guide'])
     for file in atmosphere_files:

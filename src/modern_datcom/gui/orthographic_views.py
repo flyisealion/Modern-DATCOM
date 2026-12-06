@@ -1,4 +1,5 @@
 """Three fixed projections of the workbench's live aircraft mesh."""
+from ..ui_language import tr
 from math import floor, isfinite, log10
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
@@ -21,7 +22,7 @@ class AircraftThreeView(QWidget):
         self.images = {}
         self.image_drag = None
         self.setMinimumSize(320, 230)
-        self.setAccessibleName("機体3Dモデルの三面図")
+        self.setAccessibleName(tr("機体3Dモデルの三面図"))
         self.setCursor(Qt.CursorShape.OpenHandCursor)
         scene.scene_changed.connect(self.update)
         self.fit()
@@ -115,7 +116,7 @@ class AircraftThreeView(QWidget):
             painter.fillRect(self.rect(), QColor("#f5f8fb"))
             if not self.scene.faces and not self.images:
                 painter.setPen(QColor("#40576a"))
-                painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "表示できる機体寸法がありません")
+                painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, tr("表示できる機体寸法がありません"))
                 return
             panels = self.panels()
             frames = self.plot_frames()
